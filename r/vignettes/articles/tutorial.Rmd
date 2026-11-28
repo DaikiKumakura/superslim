@@ -23,11 +23,12 @@ ss_models()[, c("name", "bytes")]
      name   bytes
 1 open-v2 4180253
 2 open-v3 4725210
+3 open-v4 5891974
 ```
 
 ```{r}
-path <- ss_download("open-v3")   # downloads once (4.7 MB), checks the SHA-256, keeps it in a cache folder
-m <- ss_load(path)               # about 2 seconds
+path <- ss_download("open-v4")   # downloads once (5.9 MB), checks the SHA-256, keeps it in a cache folder
+m <- ss_load(path)               # about 3 seconds
 ```
 
 Nothing is downloaded unless you call `ss_download()`. The file is cached under `tools::R_user_dir("superslim",
@@ -43,15 +44,21 @@ ss_info(m)$n_output_genes
 ```
 
 ```text
-[1] "k562_gwps"    "hct116"       "hek293t"      "cd4_rest"     "cd4_stim8hr"  "cd4_stim48hr" "kolf2_strong"
+ [1] "k562_gwps"        "hct116"           "hek293t"          "cd4_rest"
+ [5] "cd4_stim8hr"      "cd4_stim48hr"     "kolf2_strong"     "rpe1_essential"
+ [9] "jurkat_essential" "hepg2_essential"
 
 [1] 21688
 
-   k562_gwps       hct116      hek293t     cd4_rest  cd4_stim8hr cd4_stim48hr kolf2_strong
-        8248        14685        14685         6089         6089         6089        15419
+       k562_gwps           hct116          hek293t         cd4_rest
+            8248            14685            14685             6089
+     cd4_stim8hr     cd4_stim48hr     kolf2_strong   rpe1_essential
+            6089             6089            15419             8749
+jurkat_essential  hepg2_essential
+            8882             9624
 ```
 
-- **Systems** (`ss_lines()`): the seven cell systems the model learned. Only these can be predicted; there is no
+- **Systems** (`ss_lines()`): the ten cell systems the model learned. Only these can be predicted; there is no
   transfer to an unseen cell line.
 - **Input genes**: the 21,688 genes you can knock down. `ss_genes(m)` lists them.
 - **Output genes**: each system has its own set (6,089 to 15,419 genes), the genes measured in that system.
@@ -102,7 +109,7 @@ proliferation genes (`MYBL2`, `RRM2`, `TYMS`, `CDK1`). This is a prediction to b
 
 ## 5. The same gene in every system
 
-Effects depend on the system. `ss_compare()` predicts one gene in all seven, each in its own output genes:
+Effects depend on the system. `ss_compare()` predicts one gene in all ten, each in its own output genes:
 
 ```{r}
 cmp <- ss_compare(m, "TP53")
@@ -111,10 +118,16 @@ sapply(cmp, function(x) length(x$values))
 ```
 
 ```text
-[1] "k562_gwps"    "hct116"       "hek293t"      "cd4_rest"     "cd4_stim8hr"  "cd4_stim48hr" "kolf2_strong"
+[1] "k562_gwps"        "hct116"           "hek293t"          "cd4_rest"
+ [5] "cd4_stim8hr"      "cd4_stim48hr"     "kolf2_strong"     "rpe1_essential"
+ [9] "jurkat_essential" "hepg2_essential"
 
-   k562_gwps       hct116      hek293t     cd4_rest  cd4_stim8hr cd4_stim48hr kolf2_strong
-        8248        14685        14685         6089         6089         6089        15419
+       k562_gwps           hct116          hek293t         cd4_rest
+            8248            14685            14685             6089
+     cd4_stim8hr     cd4_stim48hr     kolf2_strong   rpe1_essential
+            6089             6089            15419             8749
+jurkat_essential  hepg2_essential
+            8882             9624
 ```
 
 Each element is the prediction for that system (`line`, `genes`, `output_genes`, `values`). Compare the size of
@@ -142,6 +155,24 @@ described as p53 targets) at the top. In K562 every predicted change of the TP53
 and 0.014. The model reports what it learned for each system; do not carry a gene list from one system to
 another without a reason. The units can differ between systems too.
 
+The three `*_essential` systems (RPE1, Jurkat, HepG2) were learned from screens of essential genes only, so
+their targets are mostly essential genes:
+
+```{r}
+ss_top(ss_predict(m, "TP53", "hepg2_essential"), "TP53", n = 3)
+```
+
+```text
+  gene      change
+1 TP53 -0.28759181
+2 MDM2 -0.08732273
+3 FDXR -0.07883876
+```
+
+The top entry is the knocked-down gene itself (`TP53`), as expected. After it come `MDM2` and `FDXR`, known p53
+targets. The held-out accuracy of these three systems cannot be compared with that of the genome-wide ones; the
+[benchmarks](https://github.com/DaikiKumakura/superslim/blob/main/docs/BENCHMARKS.md) say why.
+
 How much two systems agree on a gene is a question you can ask with ordinary R:
 
 ```{r}
@@ -167,7 +198,7 @@ ss_predict(m, "TP53", "nosuchline")
 
 ```text
 Unsupported input gene (no feature row): NOTAGENE
-Unknown system 'nosuchline'. Available: k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong
+Unknown system 'nosuchline'. Available: k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
 ```
 
 ## 7. What to remember
