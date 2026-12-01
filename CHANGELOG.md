@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+- Documentation in Python and R throughout: the README, the Japanese README, the usage guide, the model README and the tutorial now show every step in both languages; the tutorial (https://daikikumakura.github.io/superslim/articles/tutorial.html) lists the output of each call in both. The guide has a table of the corresponding functions.
+- Adds an R runtime benchmark (`benchmarks/bench_runtime.R`) and its results to `docs/BENCHMARKS.md`.
+- No change to the code or to the models; the default model stays `open-v4`.
+
 ## 0.8.0
 - Default model is now `open-v4`: adds three predicted systems from essential-gene Perturb-seq screens (`rpe1_essential`, `jurkat_essential`, `hepg2_essential`; essential genes only). The seven earlier systems are unchanged; `open-v2` and `open-v3` stay available. Python and R (`r/`) share the version number.
 - The separate `superslim-models` repository is merged into this one: its documentation (model card, attribution, provenance, evaluation, licence) is in `models/`, and the model files (`open-v2`, `open-v3`, `open-v4`) are attached to the GitHub releases of this repository, so `download_model` now fetches from here. Versions 0.7.0 and earlier point to the removed `superslim-models` repository and can no longer download models; upgrade to 0.8.0. The archived model records (DOI 10.5281/zenodo.24395561) stay valid.

@@ -1,17 +1,53 @@
 ---
-title: "Predict what happens when you knock down a gene"
+title: "Predict what happens when you knock down a gene (Python and R)"
 ---
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(eval = FALSE)
 ```
 
-superslim answers one question: if I knock down gene X in cell system Y, which genes change in their mean
-expression, and by how much? The answer comes from a small pretrained file, in base R, in a fraction of a second
-per gene. This page loads the model, predicts, reads the result and compares systems. All output below comes from
+SuperSLIM answers one question: if I knock down gene X in cell system Y, which genes change in their mean
+expression, and by how much? The answer comes from a small pretrained file, in a fraction of a second per gene.
+The Python package needs only NumPy and the R package only base R; both read the same file and return the same
+values (maximum difference below 1e-6 on the released model). This page loads the model, predicts, reads the
+result and compares systems. Every step is shown in **Python** and in **R**, and all output below comes from
 running the code.
 
+## 0. Install
+
+**Python** (3.9 or newer):
+
+```bash
+pip install git+https://github.com/DaikiKumakura/superslim.git
+```
+
+**R**:
+
+```{r}
+# install.packages("pak")
+pak::pak("DaikiKumakura/superslim/r")
+```
+
 ## 1. Get the model
+
+**Python**
+
+```python
+from superslim import SuperSLIM, MODELS, download_model
+
+{name: spec["bytes"] for name, spec in MODELS.items()}
+```
+
+```text
+{'open-v2': 4180253, 'open-v3': 4725210, 'open-v4': 5891974}
+```
+
+```python
+path = download_model("open-v4")   # downloads once (5.9 MB), checks the SHA-256, keeps it in a cache folder
+m = SuperSLIM.load(path)           # about 1 second
+```
+
+**R**
 
 ```{r}
 library(superslim)
@@ -28,14 +64,35 @@ ss_models()[, c("name", "bytes")]
 
 ```{r}
 path <- ss_download("open-v4")   # downloads once (5.9 MB), checks the SHA-256, keeps it in a cache folder
-m <- ss_load(path)               # about 3 seconds
+m <- ss_load(path)               # a few seconds
 ```
 
-Nothing is downloaded unless you call `ss_download()`. The file is cached under `tools::R_user_dir("superslim",
-"cache")`, or in the folder named by the environment variable `SUPERSLIM_HOME`. The model files are under
+Nothing is downloaded unless you call `download_model()` (Python) or `ss_download()` (R). The file is cached in
+`~/.cache/superslim` (Python) or `tools::R_user_dir("superslim", "cache")` (R); in both, the environment variable
+`SUPERSLIM_HOME` names another folder. The same file works in both languages. The model files are under
 CC BY-NC-SA 4.0 (non-commercial).
 
 ## 2. What the model covers
+
+**Python**
+
+```python
+m.lines
+len(m.genes())
+m.info()["n_output_genes"]
+```
+
+```text
+['k562_gwps', 'hct116', 'hek293t', 'cd4_rest', 'cd4_stim8hr', 'cd4_stim48hr', 'kolf2_strong', 'rpe1_essential',
+ 'jurkat_essential', 'hepg2_essential']
+
+21688
+
+{'k562_gwps': 8248, 'hct116': 14685, 'hek293t': 14685, 'cd4_rest': 6089, 'cd4_stim8hr': 6089, 'cd4_stim48hr': 6089,
+ 'kolf2_strong': 15419, 'rpe1_essential': 8749, 'jurkat_essential': 8882, 'hepg2_essential': 9624}
+```
+
+**R**
 
 ```{r}
 ss_lines(m)
@@ -58,13 +115,28 @@ jurkat_essential  hepg2_essential
             8882             9624
 ```
 
-- **Systems** (`ss_lines()`): the ten cell systems the model learned. Only these can be predicted; there is no
-  transfer to an unseen cell line.
-- **Input genes**: the 21,688 genes you can knock down. `ss_genes(m)` lists them.
+- **Systems** (`m.lines` / `ss_lines()`): the ten cell systems the model learned. Only these can be predicted;
+  there is no transfer to an unseen cell line.
+- **Input genes**: the 21,688 genes you can knock down. `m.genes()` / `ss_genes(m)` lists them.
 - **Output genes**: each system has its own set (6,089 to 15,419 genes), the genes measured in that system.
-  `ss_output_genes(m, "cd4_rest")` lists one set.
+  `m.output_genes("cd4_rest")` / `ss_output_genes(m, "cd4_rest")` lists one set.
 
 ## 3. Predict
+
+**Python**
+
+```python
+res = m.predict(["TP53", "EGFR"], line="cd4_rest")
+res.values.shape
+res.genes
+```
+
+```text
+(2, 6089)
+['TP53', 'EGFR']
+```
+
+**R**
 
 ```{r}
 p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
@@ -77,11 +149,26 @@ rownames(p$values)
 [1] "TP53" "EGFR"
 ```
 
-`p$values` is a matrix: one row per gene you knocked down, one column per output gene of the system. Each value is
-the predicted change of that gene's mean expression compared with control cells, in the unit of the system
-(log1p counts per 10,000 for most). Negative means decreased.
+`res.values` (Python, a NumPy array) and `p$values` (R, a matrix) hold one row per gene you knocked down and one
+column per output gene of the system (`res.output_genes` / `colnames(p$values)`). Each value is the predicted
+change of that gene's mean expression compared with control cells, in the unit of the system (log1p counts per
+10,000 for most). Negative means decreased.
 
 ## 4. Read the result
+
+**Python** (values printed to four decimals here; Python shows all digits)
+
+```python
+res.top("EGFR", n=5)                     # most strongly decreased
+res.top("EGFR", n=5, direction="up")     # most strongly increased
+```
+
+```text
+[('HSPD1', -0.2310), ('MYBL2', -0.2273), ('RRM2', -0.2253), ('TYMS', -0.2236), ('CDK1', -0.2164)]
+[('BTG1', 0.1978), ('ZMAT3', 0.1752), ('PNRC1', 0.1671), ('MCL1', 0.1595), ('SQSTM1', 0.1515)]
+```
+
+**R**
 
 ```{r}
 ss_top(p, "EGFR", n = 5)                      # most strongly decreased
@@ -104,12 +191,28 @@ ss_top(p, "EGFR", n = 5, direction = "up")    # most strongly increased
 5 SQSTM1 0.1515023
 ```
 
-`ss_top()` sorts one row of the matrix. The decreased genes after EGFR knockdown in resting CD4 T cells include
-proliferation genes (`MYBL2`, `RRM2`, `TYMS`, `CDK1`). This is a prediction to be tested, not a measurement.
+`top()` / `ss_top()` sorts one row of the matrix. The decreased genes after EGFR knockdown in resting CD4 T cells
+include proliferation genes (`MYBL2`, `RRM2`, `TYMS`, `CDK1`). This is a prediction to be tested, not a
+measurement.
 
 ## 5. The same gene in every system
 
-Effects depend on the system. `ss_compare()` predicts one gene in all ten, each in its own output genes:
+Effects depend on the system. `compare()` / `ss_compare()` predicts one gene in all ten, each in its own output
+genes.
+
+**Python**
+
+```python
+cmp = m.compare("TP53")
+{line: pred.values.shape[1] for line, pred in cmp.items()}
+```
+
+```text
+{'k562_gwps': 8248, 'hct116': 14685, 'hek293t': 14685, 'cd4_rest': 6089, 'cd4_stim8hr': 6089, 'cd4_stim48hr': 6089,
+ 'kolf2_strong': 15419, 'rpe1_essential': 8749, 'jurkat_essential': 8882, 'hepg2_essential': 9624}
+```
+
+**R**
 
 ```{r}
 cmp <- ss_compare(m, "TP53")
@@ -118,7 +221,7 @@ sapply(cmp, function(x) length(x$values))
 ```
 
 ```text
-[1] "k562_gwps"        "hct116"           "hek293t"          "cd4_rest"
+ [1] "k562_gwps"        "hct116"           "hek293t"          "cd4_rest"
  [5] "cd4_stim8hr"      "cd4_stim48hr"     "kolf2_strong"     "rpe1_essential"
  [9] "jurkat_essential" "hepg2_essential"
 
@@ -131,7 +234,21 @@ jurkat_essential  hepg2_essential
 ```
 
 Each element is the prediction for that system (`line`, `genes`, `output_genes`, `values`). Compare the size of
-the effect in two systems:
+the effect in two systems.
+
+**Python**
+
+```python
+m.predict(["TP53"], "cd4_rest").top("TP53", n=3)
+m.predict(["TP53"], "k562_gwps").top("TP53", n=3)
+```
+
+```text
+[('PNRC1', -0.1814), ('ZMAT3', -0.1265), ('IFITM2', -0.1215)]
+[('HBZ', -0.0247), ('APOE', -0.0131), ('HBG2', -0.0118)]
+```
+
+**R**
 
 ```{r}
 ss_top(ss_predict(m, "TP53", "cd4_rest"),  "TP53", n = 3)
@@ -156,7 +273,19 @@ and 0.014. The model reports what it learned for each system; do not carry a gen
 another without a reason. The units can differ between systems too.
 
 The three `*_essential` systems (RPE1, Jurkat, HepG2) were learned from screens of essential genes only, so
-their targets are mostly essential genes:
+their targets are mostly essential genes.
+
+**Python**
+
+```python
+m.predict(["TP53"], "hepg2_essential").top("TP53", n=3)
+```
+
+```text
+[('TP53', -0.2876), ('MDM2', -0.0873), ('FDXR', -0.0788)]
+```
+
+**R**
 
 ```{r}
 ss_top(ss_predict(m, "TP53", "hepg2_essential"), "TP53", n = 3)
@@ -173,7 +302,22 @@ The top entry is the knocked-down gene itself (`TP53`), as expected. After it co
 targets. The held-out accuracy of these three systems cannot be compared with that of the genome-wide ones; the
 [benchmarks](https://github.com/DaikiKumakura/superslim/blob/main/docs/BENCHMARKS.md) say why.
 
-How much two systems agree on a gene is a question you can ask with ordinary R:
+How much two systems agree on a gene is a question you can ask with ordinary Python or R.
+
+**Python**
+
+```python
+a = [g for g, _ in m.predict(["EGFR"], "k562_gwps").top("EGFR", n=200)]
+b = {g for g, _ in m.predict(["EGFR"], "hct116").top("EGFR", n=200)}
+both = [g for g in a if g in b]
+len(both), both[:8]
+```
+
+```text
+(67, ['HSPE1', 'RANBP1', 'CACYBP', 'HMGB1', 'EIF5A', 'CYCS', 'ATP5MC3', 'HSPD1'])
+```
+
+**R**
 
 ```{r}
 a <- ss_top(ss_predict(m, "EGFR", "k562_gwps"), "EGFR", n = 200)$gene
@@ -191,6 +335,20 @@ Of the 200 most decreased genes after EGFR knockdown, 67 are the same in K562 an
 
 ## 6. Errors tell you what to change
 
+**Python** (each call raises a `ValueError`)
+
+```python
+m.predict(["NOTAGENE"], "cd4_rest")
+m.predict(["TP53"], "nosuchline")
+```
+
+```text
+ValueError: Unsupported input gene (no feature row): NOTAGENE
+ValueError: Unknown system 'nosuchline'. Available: k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
+```
+
+**R**
+
 ```{r}
 ss_predict(m, "NOTAGENE", "cd4_rest")
 ss_predict(m, "TP53", "nosuchline")
@@ -201,7 +359,15 @@ Unsupported input gene (no feature row): NOTAGENE
 Unknown system 'nosuchline'. Available: k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
 ```
 
-## 7. What to remember
+## 7. From the command line (Python package)
+
+```bash
+superslim predict --model ~/.cache/superslim/superslim_open_v4.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
+```
+
+In R, write the matrix with `write.csv(t(p$values), "out.csv")`.
+
+## 8. What to remember
 
 - Predictions are for the systems in the model file only.
 - A gene that was a training target gets a fitted value; a gene never measured gets a hypothesis. Treat both as

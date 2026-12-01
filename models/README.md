@@ -14,22 +14,35 @@ Earlier models stay available as release attachments: `superslim_open_v3.npz` (4
 
 ## Quick start
 
+**Python** (package version 0.8.0 or newer):
+
 ```bash
-pip install git+https://github.com/DaikiKumakura/superslim.git   # version 0.8.0 or newer
-# then download and check the model (SHA-256) with the package:
-#   python -c "import superslim; print(superslim.download_model('open-v4'))"
+pip install git+https://github.com/DaikiKumakura/superslim.git
+superslim download        # downloads superslim_open_v4.npz into ~/.cache/superslim and checks its SHA-256
 ```
 
 ```python
-from superslim import SuperSLIM
-m = SuperSLIM.load("superslim_open_v4.npz")
-m.lines                                     # ['k562_gwps', 'hct116', 'hek293t', 'cd4_rest', 'cd4_stim8hr', 'cd4_stim48hr', 'kolf2_strong', 'rpe1_essential', 'jurkat_essential', 'hepg2_essential']
+from superslim import SuperSLIM, download_model
+m = SuperSLIM.load(download_model("open-v4"))   # or SuperSLIM.load("superslim_open_v4.npz")
+m.lines                                         # ['k562_gwps', 'hct116', 'hek293t', 'cd4_rest', 'cd4_stim8hr', 'cd4_stim48hr', 'kolf2_strong', 'rpe1_essential', 'jurkat_essential', 'hepg2_essential']
 res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 ```
 
+**R** (package version 0.8.0 or newer):
+
+```r
+pak::pak("DaikiKumakura/superslim/r")
+library(superslim)
+m <- ss_load(ss_download("open-v4"))            # or ss_load("superslim_open_v4.npz")
+ss_lines(m)                                     # the same ten systems
+p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
+```
+
+The same file is read by both packages, which return the same values (maximum difference below 1e-6).
+
 ## Documentation
 
-[Model card](MODEL_CARD.md) · [Attribution](ATTRIBUTION.md) · [Python package](https://github.com/DaikiKumakura/superslim)
+[Model card](MODEL_CARD.md) · [Attribution](ATTRIBUTION.md) · [Python package](https://github.com/DaikiKumakura/superslim) · [R package](https://github.com/DaikiKumakura/superslim/tree/main/r) · [Tutorial (Python and R)](https://daikikumakura.github.io/superslim/articles/tutorial.html)
 
 <a id="what-the-model-can-and-cannot-do"></a>
 

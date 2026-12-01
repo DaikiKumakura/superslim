@@ -64,6 +64,8 @@ The curve is still rising at 100% for the genome-wide systems.
 
 ## 6. Runtime
 
+### Python
+
 Windows 11, 12 logical CPUs, Python 3.12, NumPy 2.2, SuperSLIM 0.8.0.
 
 | Quantity | Value |
@@ -87,10 +89,37 @@ Windows 11, 12 logical CPUs, Python 3.12, NumPy 2.2, SuperSLIM 0.8.0.
 | `rpe1_essential` | 8,749 | 1.00 | 10,748 |
 Reproduce: `python benchmarks/bench_runtime.py --model model.npz`.
 
+### R
+
+The same PC, R 4.5.3, superslim (R) 0.8.0, measured on 2026-12-01. The base-R inference is slower than NumPy;
+the values are the same (section 7).
+
+| Quantity | Value |
+|---|---|
+| Load (median of 5) | 4.3 s |
+| Repeat calls and fresh load | identical output, all values finite |
+
+| System | Output genes | One gene (ms, mean of 200) | Genes per second (batch of 1,000) |
+|---|---|---|---|
+| `k562_gwps` | 8,248 | 5.3 | 1,724 |
+| `hct116` | 14,685 | 8.4 | 704 |
+| `hek293t` | 14,685 | 8.4 | 649 |
+| `cd4_rest` | 6,089 | 4.7 | 1,370 |
+| `cd4_stim8hr` | 6,089 | 5.7 | 1,235 |
+| `cd4_stim48hr` | 6,089 | 5.8 | 1,053 |
+| `kolf2_strong` | 15,419 | 7.5 | 546 |
+| `hepg2_essential` | 9,624 | 6.4 | 1,333 |
+| `jurkat_essential` | 8,882 | 5.2 | 1,064 |
+| `rpe1_essential` | 8,749 | 6.8 | 885 |
+
+Reproduce: `Rscript benchmarks/bench_runtime.R model.npz`. On Windows the timer resolution is about 10 ms, so the
+one-gene time is a mean over consecutive calls rather than a median of single calls.
+
 ## 7. Correctness
 
 - The package output equals an independent NumPy re-implementation written from the raw arrays (maximum absolute difference 0) for all ten systems, and is bit-identical across repeated calls and fresh loads (`verification.json` in the model repository).
 - Nine synthetic-model tests, including fixed expected values and the command line, run in CI on Linux, Windows and macOS for Python 3.9-3.13, and with the oldest supported NumPy (1.22).
+- The R package is checked in CI (`R CMD check` on Linux, Windows and macOS) against golden values regenerated from the Python code of the same commit, on a synthetic model and on the released model for fixed genes; the maximum absolute difference is below 1e-6.
 
 ## 8. Limits
 

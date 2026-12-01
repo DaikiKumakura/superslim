@@ -22,7 +22,7 @@ The only dependency is the CRAN package [archive](https://cran.r-project.org/pac
 ```r
 library(superslim)
 path <- ss_download("open-v4")      # downloads once (5.9 MB), checks the SHA-256
-m <- ss_load(path)                  # about 2 seconds
+m <- ss_load(path)                  # a few seconds
 ss_lines(m)                         # k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
 
 p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
@@ -32,7 +32,16 @@ ss_compare(m, "TP53")               # the same gene in every system (each in its
 
 `p$values` is a matrix with one row per gene and one column per output gene. Nothing is downloaded unless `ss_download()` is called; the file is cached in `tools::R_user_dir("superslim", "cache")` (or the folder in the environment variable `SUPERSLIM_HOME`).
 
-A step-by-step walk through, with the output of every call and how to read it: [the tutorial](https://daikikumakura.github.io/superslim/articles/tutorial.html).
+A step-by-step walk through, with the output of every call and how to read it, in R and in Python side by side: [the tutorial](https://daikikumakura.github.io/superslim/articles/tutorial.html).
+
+The same in Python (same model file, same values):
+
+```python
+from superslim import SuperSLIM, download_model
+m = SuperSLIM.load(download_model("open-v4"))
+res = m.predict(["TP53", "EGFR"], line="cd4_rest")
+res.top("EGFR", n=10)
+```
 
 ## The model files
 

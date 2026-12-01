@@ -5,23 +5,27 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24393778.svg)](https://doi.org/10.5281/zenodo.24393778)
 <!-- badges: end -->
 
-A small, NumPy-only predictor of the **mean transcriptome response to knocking down a gene** in a fixed set of learned cell systems. The model file is about 5.9 MB; on a 12-thread Windows PC it loads in about 0.75 s, predicts one gene in about 0.5 to 2 ms (depending on the number of output genes), and needs about 130 MB of memory (measured in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)). No GPU, no PyTorch, no scikit-learn at inference time.
+A small predictor (NumPy only in Python, base R in R) of the **mean transcriptome response to knocking down a gene** in a fixed set of learned cell systems. The model file is about 5.9 MB; on a 12-thread Windows PC the Python package loads it in about 0.75 s, predicts one gene in about 0.5 to 2 ms (depending on the number of output genes), and needs about 130 MB of memory; the base-R package takes about 4 s to load and 5 to 8 ms per gene (measured in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)). No GPU, no PyTorch, no scikit-learn at inference time.
 
 ## Installation
 
+**Python** (3.9 or newer; NumPy is the only dependency):
+
 ```bash
-pip install git+https://github.com/DaikiKumakura/superslim.git   # Python >= 3.9, NumPy only
-superslim download                                                  # fetches the model file (SHA-256 checked) into ~/.cache/superslim
+pip install git+https://github.com/DaikiKumakura/superslim.git
+superslim download        # fetches the model file (SHA-256 checked) into ~/.cache/superslim
 ```
 
-The same predictions are available in **R** (base R; the package lives in the [`r/`](r/) folder of this repository; version numbers follow the Python package):
+**R** (base R and the CRAN package `archive`; the package lives in the [`r/`](r/) folder of this repository, and its version numbers follow the Python package):
 
 ```r
+# install.packages("pak")
 pak::pak("DaikiKumakura/superslim/r")
-library(superslim); m <- ss_load(ss_download("open-v4")); ss_predict(m, c("TP53", "EGFR"), "cd4_rest")
 ```
 
 ## Quick start
+
+**Python**
 
 ```python
 from superslim import SuperSLIM, download_model
@@ -30,31 +34,49 @@ m = SuperSLIM.load(download_model("open-v4"))   # or SuperSLIM.load("path/to/mod
 m.info()                                         # systems, input genes, output genes per system
 res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 res.values.shape                                 # (2, number of output genes)
-res.top("EGFR", n=10, direction="down")          # most strongly decreased genes
+res.top("EGFR", n=5, direction="down")           # most strongly decreased genes
 m.compare("TP53")                                # the same gene in every system (each in its own output genes and units)
 ```
 
-Printed by these calls with the `open-v4` model (the top-10 call shown with `n=5`):
+**R**
+
+```r
+library(superslim)
+
+m <- ss_load(ss_download("open-v4"))             # or ss_load("path/to/model.npz")
+ss_info(m)                                       # systems, input genes, output genes per system
+p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
+dim(p$values)                                    # 2 and the number of output genes
+ss_top(p, "EGFR", n = 5, direction = "down")     # most strongly decreased genes
+ss_compare(m, "TP53")                            # the same gene in every system
+```
+
+What these calls return with the `open-v4` model, summarized (the same in both languages; values rounded to four decimals):
 
 ```text
-m.info()         {'systems': ['k562_gwps', 'hct116', 'hek293t', 'cd4_rest', 'cd4_stim8hr', 'cd4_stim48hr', 'kolf2_strong',
-                  'rpe1_essential', 'jurkat_essential', 'hepg2_essential'],
-                  'n_input_genes': 21688, 'n_output_genes': {'k562_gwps': 8248, 'hct116': 14685, 'hek293t': 14685,
-                  'cd4_rest': 6089, 'cd4_stim8hr': 6089, 'cd4_stim48hr': 6089, 'kolf2_strong': 15419,
-                  'rpe1_essential': 8749, 'jurkat_essential': 8882, 'hepg2_essential': 9624}}
-res.values.shape (2, 6089)
-res.top("EGFR", n=5, direction="down")
-                 [('HSPD1', -0.2310), ('MYBL2', -0.2273), ('RRM2', -0.2253), ('TYMS', -0.2236), ('CDK1', -0.2164)]
-m.compare("TP53") a dict with one entry per system
+systems           k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong,
+                  rpe1_essential, jurkat_essential, hepg2_essential
+input genes       21688
+output genes      k562_gwps 8248, hct116 14685, hek293t 14685, cd4_* 6089, kolf2_strong 15419,
+                  rpe1_essential 8749, jurkat_essential 8882, hepg2_essential 9624
+values shape      2 x 6089
+top 5 down, EGFR  HSPD1 -0.2310, MYBL2 -0.2273, RRM2 -0.2253, TYMS -0.2236, CDK1 -0.2164
 ```
 
 Each value is the predicted change of the mean expression of that gene when the target is knocked down
-(negative: decreased). Rows of `res.values` are the genes you asked for, columns the output genes of the chosen
-system. The first call downloads the 5.9 MB model once (SHA-256 checked) and reuses the cached file.
+(negative: decreased). Rows of `res.values` / `p$values` are the genes you asked for, columns the output genes of
+the chosen system. The first call downloads the 5.9 MB model once (SHA-256 checked) and reuses the cached file;
+the same file works in Python and R, and the two return the same values (maximum difference below 1e-6).
+
+Command line (Python package):
+
+```bash
+superslim predict --model ~/.cache/superslim/superslim_open_v4.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
+```
 
 ## Documentation
 
-[Usage guide](https://github.com/DaikiKumakura/superslim/blob/main/README-GUIDE.md) · [R interface](r/README.md)
+[Tutorial (Python and R)](https://daikikumakura.github.io/superslim/articles/tutorial.html) · [Usage guide](https://github.com/DaikiKumakura/superslim/blob/main/README-GUIDE.md) · [R interface](r/README.md) · [R reference](https://daikikumakura.github.io/superslim/reference/)
 
 ## Validation and limitations
 
