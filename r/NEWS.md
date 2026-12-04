@@ -1,3 +1,8 @@
+# superslim 1.0.1
+
+* Test-only fixes: `ss_reverse()` scores are compared with Python gene by gene (tied genes may swap order); shorter lines in the `ss_screen()` example.
+* No change to the computations or to the models.
+
 # superslim 1.0.0
 
 * Default model is now `open-v5` (six of the ten systems improved under a rule fixed in advance; the other four keep the open-v4 setting). `open-v2` to `open-v4` stay available.

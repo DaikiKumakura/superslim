@@ -3,4 +3,4 @@ from .hub import MODELS, download_model
 from .model import Prediction, Ranking, Screen, SuperSLIM
 
 __all__ = ["SuperSLIM", "Prediction", "Screen", "Ranking", "download_model", "MODELS"]
-__version__ = "1.0.0"
+__version__ = "1.0.1"

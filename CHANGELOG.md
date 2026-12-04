@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+- Test-only fixes made after 1.0.0 was tagged: `screen` and `reverse` values are compared with a 1e-6 tolerance (BLAS rounding differs on macOS), and the R tests compare `ss_reverse()` scores gene by gene (tied genes may swap order). The R help example of `ss_screen()` has shorter lines.
+- No change to the computations or to the models; the default model stays `open-v5`.
+
 ## 1.0.0
 - Default model is now `open-v5` (7.5 MB, same ten systems, same file format). It adds two kinds of response-free gene knowledge, DepMap 24Q4 CRISPR gene effects (CC BY 4.0) and a signed regulatory and signalling network from OmniPath (openly licensed source databases only), lets a system use the responses of every other system, and allows a larger response basis. Under a rule fixed before the evaluation, six systems took the new setting because it improved their held-out signal (K562 0.168 to 0.190, HCT116 0.086 to 0.095, CD4 8 h 0.555 to 0.556, RPE1 0.481 to 0.547, Jurkat 0.369 to 0.419, HepG2 0.420 to 0.462); HEK293T, CD4 rest, CD4 48 h and KOLF2.1J keep the open-v4 setting (predictions within 1e-6 of open-v4). `open-v2` to `open-v4` stay available.
 - New `screen` (Python `SuperSLIM.screen`, R `ss_screen`, command `superslim screen`): predicts many knockdowns (by default every input gene) in chunks and keeps the strongest changes per gene or the changes of chosen output genes; memory grows with the chunk size only.
