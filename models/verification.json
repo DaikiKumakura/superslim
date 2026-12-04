@@ -63,5 +63,62 @@
   "hepg2_essential": true
  },
  "P2_pass": true,
- "P4_pass": true
+ "P4_pass": true,
+ "kept_open_v4_setting_vs_open_v4": {
+  "k562_gwps": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 0.5273536443710327,
+   "identical": false
+  },
+  "hct116": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 0.5743093490600586,
+   "identical": false
+  },
+  "hek293t": {
+   "adopted_new_setting": false,
+   "max_abs_diff_vs_open_v4": 4.76837158203125e-07,
+   "identical": false,
+   "pass": true
+  },
+  "cd4_rest": {
+   "adopted_new_setting": false,
+   "max_abs_diff_vs_open_v4": 4.76837158203125e-07,
+   "identical": false,
+   "pass": true
+  },
+  "cd4_stim8hr": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 0.07788634300231934,
+   "identical": false
+  },
+  "cd4_stim48hr": {
+   "adopted_new_setting": false,
+   "max_abs_diff_vs_open_v4": 4.76837158203125e-07,
+   "identical": false,
+   "pass": true
+  },
+  "kolf2_strong": {
+   "adopted_new_setting": false,
+   "max_abs_diff_vs_open_v4": 9.5367431640625e-07,
+   "identical": false,
+   "pass": true
+  },
+  "rpe1_essential": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 1.2515449523925781,
+   "identical": false
+  },
+  "jurkat_essential": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 0.36580634117126465,
+   "identical": false
+  },
+  "hepg2_essential": {
+   "adopted_new_setting": true,
+   "max_abs_diff_vs_open_v4": 0.4530479907989502,
+   "identical": false
+  },
+  "P4_determinism": true
+ }
 }

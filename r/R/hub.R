@@ -10,7 +10,11 @@ ss_registry <- list(
   "open-v4" = list(
     url = "https://github.com/DaikiKumakura/superslim/releases/download/v0.8.0/superslim_open_v4.npz",
     sha256 = "f2daaaf286ca93aa7b2f9e48264f3aa245a82f08c6d813e34be1e773ab761b92",
-    filename = "superslim_open_v4.npz", bytes = 5891974)
+    filename = "superslim_open_v4.npz", bytes = 5891974),
+  "open-v5" = list(
+    url = "https://github.com/DaikiKumakura/superslim/releases/download/v1.0.0/superslim_open_v5.npz",
+    sha256 = "ffd29937a76aa98adfff8f52c03067cfeec60a174b8c98a4730203f6db929fcf",
+    filename = "superslim_open_v5.npz", bytes = 7509897)
 )
 
 file_sha256 <- function(path) {
@@ -49,7 +53,7 @@ ss_models <- function() {
 #' path <- ss_download("open-v3")
 #' }
 #' @export
-ss_download <- function(name = "open-v4", dest = NULL, force = FALSE) {
+ss_download <- function(name = "open-v5", dest = NULL, force = FALSE) {
   if (!name %in% names(ss_registry)) stop("Unknown model '", name, "'. Available: ", paste(names(ss_registry), collapse = ", "), call. = FALSE)
   spec <- ss_registry[[name]]
   if (is.null(dest)) {

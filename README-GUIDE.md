@@ -2,9 +2,9 @@
 
 [![tests](https://github.com/DaikiKumakura/superslim/actions/workflows/ci.yml/badge.svg)](https://github.com/DaikiKumakura/superslim/actions/workflows/ci.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24393778.svg)](https://doi.org/10.5281/zenodo.24393778)
 
-A small predictor (NumPy only in Python, base R in R) of the **mean transcriptome response to knocking down a gene** in a fixed set of learned cell systems. The model file is about 5.9 MB; on a 12-thread Windows PC the Python package loads it in about 0.75 s, predicts one gene in about 0.5 to 2 ms (depending on the number of output genes), and needs about 130 MB of memory; the base-R package takes about 4 s to load and 5 to 8 ms per gene (measured in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)). No GPU, no PyTorch, no scikit-learn at inference time.
+A small predictor (NumPy only in Python, base R in R) of the **mean transcriptome response to knocking down a gene** in a fixed set of learned cell systems. The model file is about 7.5 MB; on a 12-thread Windows PC the Python package loads it in about 0.6 s, predicts one gene in about 0.1 to 0.4 ms after the first call for a system, and needs about 160 MB of memory; the base-R package takes about 3 s to load and 2.5 to 6 ms per gene (measured in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)). No GPU, no PyTorch, no scikit-learn at inference time.
 
-SuperSLIM is a compact descendant of [SLIM](https://github.com/RasmussenLab/SLIM) (Rasmussen Lab, MIT licence). It keeps SLIM's idea (a low-rank map from gene knowledge to responses) and changes three things: it adds catalog features (STRING, ESM-2, Reactome, GO) next to the STRING embedding, it uses **the responses of the same gene in the other systems** as input, and it predicts a 24-dimensional latent response with a ridge-linear map mixed with a small INT8 MLP. SuperSLIM is an independent project and is **not affiliated with the SLIM authors**.
+SuperSLIM is a compact descendant of [SLIM](https://github.com/RasmussenLab/SLIM) (Rasmussen Lab, MIT licence). It keeps SLIM's idea (a low-rank map from gene knowledge to responses) and changes three things: it adds catalog features (STRING, ESM-2, Reactome, GO and, from open-v5, DepMap gene effects and a regulatory network) next to the STRING embedding, it uses **the responses of the same gene in the other systems** as input, and it predicts a 16- to 48-dimensional latent response with a ridge-linear map mixed with a small INT8 MLP. SuperSLIM is an independent project and is **not affiliated with the SLIM authors**.
 
 <a id="install"></a>
 
@@ -33,7 +33,7 @@ pak::pak("DaikiKumakura/superslim/r")
 ```python
 from superslim import SuperSLIM, download_model
 
-m = SuperSLIM.load(download_model("open-v4"))   # or SuperSLIM.load("path/to/model.npz")
+m = SuperSLIM.load(download_model("open-v5"))   # or SuperSLIM.load("path/to/model.npz")
 m.info()                                         # systems, input genes, output genes per system
 res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 res.values.shape                                 # (2, number of output genes)
@@ -46,7 +46,7 @@ m.compare("TP53")                                # the same gene in every system
 ```r
 library(superslim)
 
-m <- ss_load(ss_download("open-v4"))             # or ss_load("path/to/model.npz")
+m <- ss_load(ss_download("open-v5"))             # or ss_load("path/to/model.npz")
 ss_info(m)                                       # systems, input genes, output genes per system
 p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
 dim(p$values)                                    # 2 and the number of output genes
@@ -57,20 +57,22 @@ ss_compare(m, "TP53")                            # the same gene in every system
 **Command line** (Python package):
 
 ```bash
-superslim info    --model ~/.cache/superslim/superslim_open_v4.npz
-superslim predict --model ~/.cache/superslim/superslim_open_v4.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
+superslim info    --model ~/.cache/superslim/superslim_open_v5.npz
+superslim predict --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
 ```
 
 The functions correspond one to one:
 
 | Task | Python | R |
 |---|---|---|
-| List and download released models | `MODELS`, `download_model("open-v4")` | `ss_models()`, `ss_download("open-v4")` |
+| List and download released models | `MODELS`, `download_model("open-v5")` | `ss_models()`, `ss_download("open-v5")` |
 | Load a model file | `SuperSLIM.load(path)` | `ss_load(path)` |
 | Systems, input genes, output genes | `m.lines`, `m.genes()`, `m.output_genes(line)`, `m.info()` | `ss_lines(m)`, `ss_genes(m)`, `ss_output_genes(m, line)`, `ss_info(m)` |
 | Predict | `m.predict(genes, line)` → `.values`, `.genes`, `.output_genes` | `ss_predict(m, genes, line)` → `$values` (rows: genes, columns: output genes) |
 | Strongest changes | `res.top(gene, n, direction)` | `ss_top(p, gene, n, direction)` |
 | One gene in every system | `m.compare(gene)` | `ss_compare(m, gene)` |
+| Many knockdowns at once (strongest changes, or chosen output genes) | `m.screen(line, genes, n, direction, output_genes)` → `.rows()`, `.hits`, `.values` | `ss_screen(m, line, genes, n, direction, output_genes)` → data frame `gene, rank, output_gene, change` |
+| Knockdowns that reverse or mimic a signature | `m.reverse(signature_dict, line, mode)` → `.top(n)`, `.genes`, `.scores` | `ss_reverse(m, signature_named_vector, line, mode)` → data frame `gene, score` |
 
 Output unit: change of the mean expression versus control cells (log1p counts per 10,000 for most systems). Expression (control + change) is floored at zero, and the perturbed gene itself is set to a constant. The two packages read the same file and return the same values (maximum difference below 1e-6 on the released model). A step-by-step [tutorial in Python and R](https://daikikumakura.github.io/superslim/articles/tutorial.html) shows the output of every call.
 
@@ -80,7 +82,7 @@ Output unit: change of the mean expression versus control cells (log1p counts pe
 
 ## The model file
 
-The model file `superslim_open_v4.npz` (attached to the releases; documented in [`models/`](https://github.com/DaikiKumakura/superslim/tree/main/models); archived as [DOI 10.5281/zenodo.24395561](https://doi.org/10.5281/zenodo.24395561)) covers K562 (genome-wide), HCT116, HEK293T, primary CD4+ T cells (rest, 8 h and 48 h stimulation) and KOLF2.1J iPSC (strong-effect targets) and RPE1, Jurkat and HepG2 (essential genes), trained only on data with verified terms and shared under **CC BY-NC-SA 4.0** (non-commercial). **Only the systems in a model file are predicted; there is no transfer to unseen cell lines or states.** Inputs are the 21,688 catalog genes. The model card there lists the validation on held-out genes and the limits.
+The model file `superslim_open_v5.npz` (attached to the releases; documented in [`models/`](https://github.com/DaikiKumakura/superslim/tree/main/models); archived as [DOI 10.5281/zenodo.24395561](https://doi.org/10.5281/zenodo.24395561)) covers K562 (genome-wide), HCT116, HEK293T, primary CD4+ T cells (rest, 8 h and 48 h stimulation) and KOLF2.1J iPSC (strong-effect targets) and RPE1, Jurkat and HepG2 (essential genes), trained only on data with verified terms and shared under **CC BY-NC-SA 4.0** (non-commercial). **Only the systems in a model file are predicted; there is no transfer to unseen cell lines or states.** Inputs are the 21,688 catalog genes. The model card there lists the validation on held-out genes and the limits.
 
 The R interface in [`r/`](r/README.md) gives the same predictions; CI checks it against golden values regenerated from the Python code of the same commit, and against the released model on fixed genes.
 
@@ -97,7 +99,7 @@ python benchmarks/bench_runtime.py --model model.npz   # load time, latency, thr
 
 ```r
 devtools::test()                                       # synthetic model with golden values from the Python code
-Sys.setenv(SUPERSLIM_MODEL = "path/to/superslim_open_v4.npz"); devtools::test()   # adds the comparison with Python on the released model
+Sys.setenv(SUPERSLIM_MODEL = "path/to/superslim_open_v5.npz"); devtools::test()   # adds the comparison with Python on the released model
 ```
 
 ## Roadmap
@@ -109,7 +111,7 @@ Sys.setenv(SUPERSLIM_MODEL = "path/to/superslim_open_v4.npz"); devtools::test() 
 
 ## Validation and limitations
 
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md) reports held-out accuracy, ablation, learning curve, coverage, a same-split comparison with a SLIM-style baseline, runtime and correctness. Treat predictions for genes that were not training targets as hypotheses.
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) reports held-out accuracy, how the open-v5 settings were chosen and tested against open-v4, ablation, learning curve, coverage, a same-split comparison with a SLIM-style baseline, runtime and correctness. The training and evaluation code, the fixed gene split and the list of inputs are in [`training/`](training/README.md). Treat predictions for genes that were not training targets, and `screen` or `reverse` rankings, as hypotheses.
 
 ## Citation
 

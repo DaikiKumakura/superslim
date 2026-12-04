@@ -39,11 +39,11 @@ from superslim import SuperSLIM, MODELS, download_model
 ```
 
 ```text
-{'open-v2': 4180253, 'open-v3': 4725210, 'open-v4': 5891974}
+{'open-v2': 4180253, 'open-v3': 4725210, 'open-v4': 5891974, 'open-v5': 7509897}
 ```
 
 ```python
-path = download_model("open-v4")   # downloads once (5.9 MB), checks the SHA-256, keeps it in a cache folder
+path = download_model("open-v5")   # downloads once (7.5 MB), checks the SHA-256, keeps it in a cache folder
 m = SuperSLIM.load(path)           # about 1 second
 ```
 
@@ -60,10 +60,11 @@ ss_models()[, c("name", "bytes")]
 1 open-v2 4180253
 2 open-v3 4725210
 3 open-v4 5891974
+4 open-v5 7509897
 ```
 
 ```{r}
-path <- ss_download("open-v4")   # downloads once (5.9 MB), checks the SHA-256, keeps it in a cache folder
+path <- ss_download("open-v5")   # downloads once (7.5 MB), checks the SHA-256, keeps it in a cache folder
 m <- ss_load(path)               # a few seconds
 ```
 
@@ -245,7 +246,7 @@ m.predict(["TP53"], "k562_gwps").top("TP53", n=3)
 
 ```text
 [('PNRC1', -0.1814), ('ZMAT3', -0.1265), ('IFITM2', -0.1215)]
-[('HBZ', -0.0247), ('APOE', -0.0131), ('HBG2', -0.0118)]
+[('HBZ', -0.0491), ('HBG2', -0.0297), ('APOE', -0.0284)]
 ```
 
 **R**
@@ -261,15 +262,15 @@ ss_top(ss_predict(m, "TP53", "k562_gwps"), "TP53", n = 3)
 2 ZMAT3 -0.1264590
 3 IFITM2 -0.1215466
 
-  gene       change
-1  HBZ -0.024674641
-2 APOE -0.013091872
-3 HBG2 -0.011763864
+  gene      change
+1  HBZ -0.04907209
+2 HBG2 -0.02973459
+3 APOE -0.02843018
 ```
 
 In resting CD4 T cells the strongest predicted change is −0.18, with `PNRC1` and `ZMAT3` (genes usually
-described as p53 targets) at the top. In K562 every predicted change of the TP53 knockdown lies between −0.025
-and 0.014. The model reports what it learned for each system; do not carry a gene list from one system to
+described as p53 targets) at the top. In K562 every predicted change of the TP53 knockdown lies between −0.049
+and 0.034. The model reports what it learned for each system; do not carry a gene list from one system to
 another without a reason. The units can differ between systems too.
 
 The three `*_essential` systems (RPE1, Jurkat, HepG2) were learned from screens of essential genes only, so
@@ -282,7 +283,7 @@ m.predict(["TP53"], "hepg2_essential").top("TP53", n=3)
 ```
 
 ```text
-[('TP53', -0.2876), ('MDM2', -0.0873), ('FDXR', -0.0788)]
+[('TP53', -0.2876), ('APOC3', -0.1555), ('NEAT1', -0.1395)]
 ```
 
 **R**
@@ -292,14 +293,14 @@ ss_top(ss_predict(m, "TP53", "hepg2_essential"), "TP53", n = 3)
 ```
 
 ```text
-  gene      change
-1 TP53 -0.28759181
-2 MDM2 -0.08732273
-3 FDXR -0.07883876
+   gene     change
+1  TP53 -0.2875918
+2 APOC3 -0.1555467
+3 NEAT1 -0.1394917
 ```
 
-The top entry is the knocked-down gene itself (`TP53`), as expected. After it come `MDM2` and `FDXR`, known p53
-targets. The held-out accuracy of these three systems cannot be compared with that of the genome-wide ones; the
+The top entry is the knocked-down gene itself (`TP53`), as expected. After it come `APOC3`, a liver gene, and the
+long non-coding RNA `NEAT1`; the known p53 target `FDXR` is fourth. The held-out accuracy of these three systems cannot be compared with that of the genome-wide ones; the
 [benchmarks](https://github.com/DaikiKumakura/superslim/blob/main/docs/BENCHMARKS.md) say why.
 
 How much two systems agree on a gene is a question you can ask with ordinary Python or R.
@@ -314,7 +315,7 @@ len(both), both[:8]
 ```
 
 ```text
-(67, ['HSPE1', 'RANBP1', 'CACYBP', 'HMGB1', 'EIF5A', 'CYCS', 'ATP5MC3', 'HSPD1'])
+(47, ['CACYBP', 'SLIRP', 'GCSH', 'MRPL21', 'C1QBP', 'PA2G4', 'EIF5A', 'TOMM40'])
 ```
 
 **R**
@@ -327,13 +328,112 @@ head(intersect(a, b), 8)
 ```
 
 ```text
-[1] 67
-[1] "HSPE1"   "RANBP1"  "CACYBP"  "HMGB1"   "EIF5A"   "CYCS"    "ATP5MC3" "HSPD1"
+[1] 47
+[1] "CACYBP" "SLIRP"  "GCSH"   "MRPL21" "C1QBP"  "PA2G4"  "EIF5A"  "TOMM40"
 ```
 
-Of the 200 most decreased genes after EGFR knockdown, 67 are the same in K562 and HCT116.
+Of the 200 most decreased genes after EGFR knockdown, 47 are the same in K562 and HCT116.
 
-## 6. Errors tell you what to change
+## 6. Screen many genes at once
+
+`screen()` / `ss_screen()` predicts many knockdowns (by default every input gene) in chunks and keeps only what
+you ask for, so memory does not grow with the number of genes: the `n` strongest changes per knocked-down gene, or
+the changes of chosen output genes. The knocked-down gene itself is left out of the hits unless you ask for it.
+
+**Python**
+
+```python
+s = m.screen("cd4_rest", genes=["MYC", "EGFR", "TP53"], n=3)
+s.rows()                                    # (knocked-down gene, rank, output gene, change)
+m.screen("cd4_rest", genes=["MYC", "EGFR"], output_genes=["CDK1", "MYBL2"]).values
+```
+
+```text
+[('MYC', 1, 'TCF7', -0.1902), ('MYC', 2, 'STK38', -0.1137), ('MYC', 3, 'BTG1', -0.1077),
+ ('EGFR', 1, 'HSPD1', -0.2310), ('EGFR', 2, 'MYBL2', -0.2273), ('EGFR', 3, 'RRM2', -0.2253),
+ ('TP53', 1, 'PNRC1', -0.1814), ('TP53', 2, 'ZMAT3', -0.1265), ('TP53', 3, 'IFITM2', -0.1215)]
+
+[[ 0.1373  0.1255]
+ [-0.2164 -0.2273]]
+```
+
+**R**
+
+```{r}
+ss_screen(m, "cd4_rest", genes = c("MYC", "EGFR", "TP53"), n = 3)
+ss_screen(m, "cd4_rest", genes = c("MYC", "EGFR"), output_genes = c("CDK1", "MYBL2"))$values
+```
+
+```text
+  gene rank output_gene     change
+1  MYC    1        TCF7 -0.1901841
+2  MYC    2       STK38 -0.1136977
+3  MYC    3        BTG1 -0.1077089
+4 EGFR    1       HSPD1 -0.2310338
+5 EGFR    2       MYBL2 -0.2273387
+6 EGFR    3        RRM2 -0.2253257
+7 TP53    1       PNRC1 -0.1814438
+8 TP53    2       ZMAT3 -0.1264590
+9 TP53    3      IFITM2 -0.1215466
+
+           CDK1      MYBL2
+MYC   0.1372735  0.1255447
+EGFR -0.2164383 -0.2273387
+```
+
+Without `genes`, the screen covers all 21,688 input genes: for `cd4_rest` with `n = 5` this took about 3 seconds
+in Python and 21 seconds in R on a 12-thread Windows PC, and returned 108,440 rows.
+
+## 7. Find knockdowns that reverse or mimic a signature
+
+`reverse()` / `ss_reverse()` ranks knockdowns by the correlation between their predicted change and a signature
+you give, for example a disease-versus-healthy log fold change. `mode="reverse"` lists the most negative
+correlations first (knockdowns predicted to push expression the opposite way), `mode="mimic"` the most positive.
+By default the average predicted response over all genes is subtracted first, so that the score reflects what is
+specific to a knockdown.
+
+A useful check is a signature whose answer is known: the predicted MYC knockdown itself.
+
+**Python**
+
+```python
+pm = m.predict(["MYC"], "cd4_rest")
+sig = dict(zip(pm.output_genes, pm.values[0]))
+r = m.reverse(sig, "cd4_rest", mode="mimic")
+r.n_signature_genes, r.top(5)
+```
+
+```text
+(6089, [('MYC', 0.9789), ('COL1A1', 0.9321), ('PACSIN2', 0.9320), ('ZNF132', 0.9304), ('KIF3C', 0.9298)])
+```
+
+**R**
+
+```{r}
+pm <- ss_predict(m, "MYC", "cd4_rest")
+r <- ss_reverse(m, pm$values[1, ], "cd4_rest", mode = "mimic")
+attr(r, "n_signature_genes")
+head(r, 5)
+```
+
+```text
+[1] 6089
+
+     gene     score
+1     MYC 0.9789264
+2  COL1A1 0.9321325
+3 PACSIN2 0.9320052
+4  ZNF132 0.9303750
+5   KIF3C 0.9297527
+```
+
+MYC comes first, as it should. But the next genes, which have nothing known to do with MYC, also score above 0.9:
+predicted responses resemble each other, and many knockdowns share a similar predicted pattern. Read the ranking
+as a list of hypotheses, look at the gap between the top scores, and do not take a high score as evidence of an
+effect, let alone a therapeutic one. Over all 21,688 candidates this took about 7 seconds in Python and 23 seconds
+in R.
+
+## 8. Errors tell you what to change
 
 **Python** (each call raises a `ValueError`)
 
@@ -359,19 +459,25 @@ Unsupported input gene (no feature row): NOTAGENE
 Unknown system 'nosuchline'. Available: k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
 ```
 
-## 7. From the command line (Python package)
+## 9. From the command line (Python package)
 
 ```bash
-superslim predict --model ~/.cache/superslim/superslim_open_v4.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
+superslim predict --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_rest --gene TP53 --gene EGFR --out out.csv
+superslim screen  --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_rest --n 5 --out screen.csv
+superslim reverse --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_rest --signature signature.csv --out ranking.csv
 ```
+
+`screen.csv` has the columns `input_gene, rank, output_gene, change`; `ranking.csv` has `rank, input_gene, score`.
+`signature.csv` has a header row and two columns: output gene and change.
 
 In R, write the matrix with `write.csv(t(p$values), "out.csv")`.
 
-## 8. What to remember
+## 10. What to remember
 
 - Predictions are for the systems in the model file only.
 - A gene that was a training target gets a fitted value; a gene never measured gets a hypothesis. Treat both as
   starting points for an experiment.
+- `screen` and `reverse` rankings are hypotheses for experiments, not findings.
 - The R and Python packages return the same values (maximum difference below 1e-6 on the released model), so a
   result from one can be rechecked in the other.
 - [Model card and validation](https://github.com/DaikiKumakura/superslim/tree/main/models) and

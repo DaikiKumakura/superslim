@@ -1,26 +1,60 @@
 # Benchmarks
 
-Everything here concerns the released model `superslim_open_v4.npz` (5,891,974 bytes; documentation in [`models/`](https://github.com/DaikiKumakura/superslim/tree/main/models)). Two quantities are reported per held-out target: **MAE** over output genes, and **target-specific signal**, the correlation of the predicted and observed response after subtracting each gene's mean over targets (excluding the perturbed gene itself). Intervals are 95% bootstrap intervals over targets. Training used only development targets; held-out targets (about 20%) were split by a hash of the gene name, and settings were chosen by cross-validation inside the development targets. The released model is retrained on all targets, so these numbers describe the design on held-out genes, not the released fit.
+Everything here concerns the released model `superslim_open_v5.npz` (7,509,897 bytes; documentation in [`models/`](https://github.com/DaikiKumakura/superslim/tree/main/models)). Two quantities are reported per held-out target: **MAE** over output genes, and **target-specific signal**, the correlation of the predicted and observed response after subtracting each gene's mean over targets (excluding the perturbed gene itself). Intervals are 95% bootstrap intervals over targets. Training used only development targets; held-out targets (about 20%) were split by a hash of the gene name, and settings were chosen by cross-validation inside the development targets. The released model is retrained on all targets, so these numbers describe the design on held-out genes, not the released fit.
 
 ## 1. Held-out accuracy of every system
 
 Gates were set in advance: signal lower bound above 0.05, and error below both predicting zero and predicting the median response.
 
-| System | Held-out targets | Signal (95% CI) | Error vs predicting zero | Error vs median response |
-|---|---|---|---|---|
-| `k562_gwps` | 1,778 | 0.168 (0.158-0.177) | -2.72% | -2.41% |
-| `hct116` | 2,430 | 0.086 (0.078-0.094) | -1.03% | -0.86% |
-| `hek293t` | 2,542 | 0.104 (0.091-0.117) | -1.13% | -0.97% |
-| `cd4_rest` | 2,031 | 0.548 (0.539-0.557) | -17.47% | -16.84% |
-| `cd4_stim8hr` | 2,038 | 0.555 (0.547-0.562) | -16.79% | -16.32% |
-| `cd4_stim48hr` | 2,035 | 0.521 (0.513-0.530) | -14.81% | -14.44% |
-| `kolf2_strong` | 287 | 0.201 (0.172-0.228) | -12.75% | -2.04% |
-| `rpe1_essential` | 378 | 0.481 (0.444-0.515) | -21.10% | -13.27% |
-| `jurkat_essential` | 396 | 0.369 (0.344-0.393) | -10.73% | -8.06% |
-| `hepg2_essential` | 330 | 0.420 (0.389-0.451) | -15.41% | -12.21% |
+| System | Held-out targets | Signal (95% CI) | Error vs predicting zero | Error vs median response | open-v4 signal | open-v5 setting |
+|---|---|---|---|---|---|---|
+| `k562_gwps` | 1,778 | **0.190** (0.181-0.200) | -3.04% | -2.72% | 0.168 | new |
+| `hct116` | 2,430 | **0.095** (0.088-0.103) | -1.04% | -0.87% | 0.086 | new |
+| `hek293t` | 2,542 | 0.104 (0.091-0.117) | -1.13% | -0.97% | 0.104 | open-v4 |
+| `cd4_rest` | 2,031 | 0.548 (0.539-0.557) | -17.47% | -16.84% | 0.548 | open-v4 |
+| `cd4_stim8hr` | 2,038 | **0.556** (0.548-0.563) | -16.76% | -16.29% | 0.555 | new |
+| `cd4_stim48hr` | 2,035 | 0.521 (0.513-0.530) | -14.81% | -14.44% | 0.521 | open-v4 |
+| `kolf2_strong` | 287 | 0.201 (0.172-0.228) | -12.75% | -2.04% | 0.201 | open-v4 |
+| `rpe1_essential` | 378 | **0.547** (0.517-0.576) | -23.25% | -15.63% | 0.481 | new |
+| `jurkat_essential` | 396 | **0.419** (0.396-0.442) | -11.54% | -8.90% | 0.369 | new |
+| `hepg2_essential` | 330 | **0.462** (0.433-0.490) | -15.91% | -12.73% | 0.420 | new |
+
+Systems marked "open-v4" keep the open-v4 setting (their predictions differ from open-v4 by less than 1e-6), so
+their numbers are those of open-v4. Section 1b explains how the new settings were chosen and tested.
 
 The three `*_essential` systems cover essential genes only (about 2,400 targeted genes per screen), so their numbers are not comparable with the genome-wide systems. `kolf2_strong` covers strong-effect targets only (the source file keeps perturbations that differ significantly from non-targeting cells), so its numbers are not comparable with the genome-wide systems; it is a predicted system only and is not an input source for the others. A further candidate (hiPSC) did not pass (signal 0.049, lower bound 0.044) and is not predicted. The median response carries no target-specific signal (0.00), so the signal is what the model adds. **Read the CD4 numbers with care:** the three CD4 states come from the same experiment, so each state's prediction uses the same gene's measured response in the sibling states as input; the numbers apply to genes that are measured in a sibling state (see section 4). The genome-wide systems contain many genes with little effect, so their signals are small by nature.
 
+## 1b. What changed in open-v5 and how it was tested
+
+open-v5 adds two kinds of response-free gene knowledge to the catalog features, DepMap 24Q4 CRISPR gene effects
+(CC BY 4.0; 32 principal components) and a signed regulatory and signalling network from OmniPath (only relations
+from openly licensed source databases; 16 + 16 singular vectors), lets a system use the responses of every other
+system as inputs, and allows a larger response basis (up to 48 components). For each system the setting was chosen
+by 5-fold cross-validation on the development targets only, then tested once on the held-out targets against the
+open-v4 setting recomputed on the same split. The rule was fixed before any result: adopt the new setting only if
+the 99.5% bootstrap interval of the paired difference in signal (95% with a Bonferroni correction over ten systems)
+lies above 0 and the error does not worsen by 1% or more.
+
+| System | Chosen setting | Signal difference (99.5% CI) | Error change (99.5% CI) | Decision |
+|---|---|---|---|---|
+| `k562_gwps` | DepMap + network, all sources, source dropout, K = 48 | +0.023 (+0.016 to +0.030) | -0.33% (-0.62 to -0.05) | adopted |
+| `hct116` | DepMap + network, all sources, K = 48 | +0.010 (+0.004 to +0.016) | -0.01% (-0.17 to +0.16) | adopted |
+| `hek293t` | all sources, K = 32 | +0.004 (-0.007 to +0.014) | +0.10% (-0.02 to +0.22) | kept open-v4 |
+| `cd4_rest` | K = 32 | -0.001 (-0.003 to +0.001) | +0.06% (-0.05 to +0.17) | kept open-v4 |
+| `cd4_stim8hr` | K = 32 | +0.001 (+0.0001 to +0.002) | +0.04% (-0.02 to +0.09) | adopted (very small gain) |
+| `cd4_stim48hr` | K = 32 | +0.002 (-0.0001 to +0.003) | -0.08% (-0.18 to +0.02) | kept open-v4 |
+| `kolf2_strong` | DepMap + network, all sources, K = 16 | +0.005 (-0.014 to +0.025) | +0.05% (-0.35 to +0.45) | kept open-v4 |
+| `rpe1_essential` | DepMap + network, all sources, K = 48 | +0.067 (+0.040 to +0.093) | -2.72% (-4.23 to -1.28) | adopted |
+| `jurkat_essential` | DepMap + network, all sources, K = 48 | +0.050 (+0.034 to +0.067) | -0.91% (-1.59 to -0.32) | adopted |
+| `hepg2_essential` | DepMap + network, all sources, K = 48 | +0.042 (+0.021 to +0.064) | -0.59% (-1.47 to +0.39) | adopted |
+
+The new gene knowledge helped the cancer cell lines and the essential-gene screens; it did not help primary CD4 T
+cells, HEK293T or the iPSC line. With every other system's response hidden (a gene measured nowhere else), the
+held-out signal of K562 rose from 0.086 to 0.128, of RPE1 from 0.281 to 0.337 and of HepG2 from 0.242 to 0.279.
+The values of the new settings were measured after choosing them, so their intervals are descriptive. The code,
+the fixed gene split and the list of inputs are in [`training/`](https://github.com/DaikiKumakura/superslim/tree/main/training).
+
+Sections 2 to 5 were measured on the open-v4 design and are kept for reference.
 
 ## 2. Comparison with a SLIM-style baseline
 
@@ -66,63 +100,73 @@ The curve is still rising at 100% for the genome-wide systems.
 
 ### Python
 
-Windows 11, 12 logical CPUs, Python 3.12, NumPy 2.2, SuperSLIM 0.8.0.
+Windows 11, 12 logical CPUs, Python 3.12, NumPy 2.2, SuperSLIM 1.0.0, measured on 2026-12-04. Decoded system
+parameters are cached on first use, so a call after the first one for a system is faster than in 0.8.
 
 | Quantity | Value |
 |---|---|
-| Model file | 5,891,974 bytes |
-| Load (median of 5) | 747 ms |
-| Peak memory, all systems used | 129 MB |
+| Model file | 7,509,897 bytes |
+| Load (median of 5) | 597 ms |
+| Peak memory, all systems used | 157 MB |
 | Repeat calls and fresh load | bit-identical output, all values finite |
 
 | System | Output genes | One gene (ms, median) | Genes per second (batch of 1,000) |
 |---|---|---|---|
-| `k562_gwps` | 8,248 | 0.63 | 12,030 |
-| `hct116` | 14,685 | 1.75 | 7,598 |
-| `hek293t` | 14,685 | 2.02 | 7,964 |
-| `cd4_rest` | 6,089 | 0.70 | 16,147 |
-| `cd4_stim8hr` | 6,089 | 0.89 | 16,107 |
-| `cd4_stim48hr` | 6,089 | 0.55 | 15,152 |
-| `kolf2_strong` | 15,419 | 2.01 | 7,901 |
-| `hepg2_essential` | 9,624 | 0.64 | 10,211 |
-| `jurkat_essential` | 8,882 | 1.07 | 11,256 |
-| `rpe1_essential` | 8,749 | 1.00 | 10,748 |
+| `k562_gwps` | 8,248 | 0.18 | 12,511 |
+| `hct116` | 14,685 | 0.37 | 8,007 |
+| `hek293t` | 14,685 | 0.17 | 8,261 |
+| `cd4_rest` | 6,089 | 0.13 | 15,913 |
+| `cd4_stim8hr` | 6,089 | 0.16 | 15,173 |
+| `cd4_stim48hr` | 6,089 | 0.14 | 15,859 |
+| `kolf2_strong` | 15,419 | 0.17 | 7,425 |
+| `hepg2_essential` | 9,624 | 0.37 | 10,906 |
+| `jurkat_essential` | 8,882 | 0.19 | 11,859 |
+| `rpe1_essential` | 8,749 | 0.19 | 11,866 |
+
 Reproduce: `python benchmarks/bench_runtime.py --model model.npz`.
 
 ### R
 
-The same PC, R 4.5.3, superslim (R) 0.8.0, measured on 2026-12-01. The base-R inference is slower than NumPy;
+The same PC, R 4.5.3, superslim (R) 1.0.0, measured on 2026-12-04. The base-R inference is slower than NumPy;
 the values are the same (section 7).
 
 | Quantity | Value |
 |---|---|
-| Load (median of 5) | 4.3 s |
+| Load (median of 5) | 3.2 s |
 | Repeat calls and fresh load | identical output, all values finite |
 
 | System | Output genes | One gene (ms, mean of 200) | Genes per second (batch of 1,000) |
 |---|---|---|---|
-| `k562_gwps` | 8,248 | 5.3 | 1,724 |
-| `hct116` | 14,685 | 8.4 | 704 |
-| `hek293t` | 14,685 | 8.4 | 649 |
-| `cd4_rest` | 6,089 | 4.7 | 1,370 |
-| `cd4_stim8hr` | 6,089 | 5.7 | 1,235 |
-| `cd4_stim48hr` | 6,089 | 5.8 | 1,053 |
-| `kolf2_strong` | 15,419 | 7.5 | 546 |
-| `hepg2_essential` | 9,624 | 6.4 | 1,333 |
-| `jurkat_essential` | 8,882 | 5.2 | 1,064 |
-| `rpe1_essential` | 8,749 | 6.8 | 885 |
+| `k562_gwps` | 8,248 | 3.7 | 1,639 |
+| `hct116` | 14,685 | 5.9 | 877 |
+| `hek293t` | 14,685 | 4.0 | 1,266 |
+| `cd4_rest` | 6,089 | 2.9 | 2,703 |
+| `cd4_stim8hr` | 6,089 | 2.8 | 2,326 |
+| `cd4_stim48hr` | 6,089 | 2.5 | 2,564 |
+| `kolf2_strong` | 15,419 | 3.7 | 1,266 |
+| `hepg2_essential` | 9,624 | 3.8 | 1,351 |
+| `jurkat_essential` | 8,882 | 3.7 | 1,389 |
+| `rpe1_essential` | 8,749 | 4.2 | 1,515 |
 
 Reproduce: `Rscript benchmarks/bench_runtime.R model.npz`. On Windows the timer resolution is about 10 ms, so the
 one-gene time is a mean over consecutive calls rather than a median of single calls.
 
+### Screening and signature ranking
+
+Over all 21,688 input genes of `cd4_rest` (6,089 output genes), on the same PC: `screen` with the 5 strongest
+decreases per gene took about 3 s in Python and 21 s in R; `reverse` with a 6,089-gene signature took about 7 s
+in Python and 23 s in R. Memory grows with the chunk size (default 1,000 genes), not with the number of genes.
+
 ## 7. Correctness
 
 - The package output equals an independent NumPy re-implementation written from the raw arrays (maximum absolute difference 0) for all ten systems, and is bit-identical across repeated calls and fresh loads (`verification.json` in the model repository).
-- Nine synthetic-model tests, including fixed expected values and the command line, run in CI on Linux, Windows and macOS for Python 3.9-3.13, and with the oldest supported NumPy (1.22).
-- The R package is checked in CI (`R CMD check` on Linux, Windows and macOS) against golden values regenerated from the Python code of the same commit, on a synthetic model and on the released model for fixed genes; the maximum absolute difference is below 1e-6.
+- Eleven synthetic-model tests, including fixed expected values, `screen`, `reverse` and the command line, run in CI on Linux, Windows and macOS for Python 3.9-3.13, and with the oldest supported NumPy (1.22).
+- The R package is checked in CI (`R CMD check` on Linux, Windows and macOS) against golden values regenerated from the Python code of the same commit, on a synthetic model and on the released model for fixed genes, `screen` and `reverse`; the maximum absolute
+  difference is below 1e-6 (1e-5 for `reverse` scores).
 
 ## 8. Limits
 
 - Only the systems in the model file are predicted; there is no transfer to unseen cell lines.
 - Predictions for genes that were training targets are fitted values, not accuracy estimates.
+- `reverse` scores are high for many knockdowns at once, because predicted responses resemble each other; read the ranking as hypotheses.
 - Predictions for genes a system never measured are extrapolations and were not validated against an independent measurement platform; treat them as hypotheses.

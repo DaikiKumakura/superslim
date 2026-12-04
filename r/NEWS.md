@@ -1,3 +1,11 @@
+# superslim 1.0.0
+
+* Default model is now `open-v5` (six of the ten systems improved under a rule fixed in advance; the other four keep the open-v4 setting). `open-v2` to `open-v4` stay available.
+* New `ss_screen()`: predicts many knockdowns in chunks and returns the strongest changes per gene (long data frame) or the changes of chosen output genes.
+* New `ss_reverse()`: ranks knockdowns by the correlation of their predicted change with a signature (named numeric vector), to reverse or mimic it.
+* Faster `ss_predict()`: decoded system parameters are cached in the model object; outputs are unchanged.
+* Values equal the Python package (maximum difference below 1e-6; 1e-5 for `ss_reverse()` scores).
+
 # superslim 0.8.1
 
 * The tutorial now shows each step in R and in Python side by side, with the output of both.

@@ -21,13 +21,16 @@ The only dependency is the CRAN package [archive](https://cran.r-project.org/pac
 
 ```r
 library(superslim)
-path <- ss_download("open-v4")      # downloads once (5.9 MB), checks the SHA-256
+path <- ss_download("open-v5")      # downloads once (7.5 MB), checks the SHA-256
 m <- ss_load(path)                  # a few seconds
 ss_lines(m)                         # k562_gwps, hct116, hek293t, cd4_rest, cd4_stim8hr, cd4_stim48hr, kolf2_strong, rpe1_essential, jurkat_essential, hepg2_essential
 
 p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
 ss_top(p, "EGFR", n = 10)           # most strongly decreased genes
 ss_compare(m, "TP53")               # the same gene in every system (each in its own output genes and units)
+ss_screen(m, "cd4_rest", n = 10)    # every input gene, its 10 strongest predicted decreases (long data frame)
+sig <- -p$values["EGFR", ]           # a signature: a named numeric vector of output genes
+head(ss_reverse(m, sig, "cd4_rest"))  # knockdowns predicted to reverse it (hypotheses)
 ```
 
 `p$values` is a matrix with one row per gene and one column per output gene. Nothing is downloaded unless `ss_download()` is called; the file is cached in `tools::R_user_dir("superslim", "cache")` (or the folder in the environment variable `SUPERSLIM_HOME`).
@@ -38,9 +41,12 @@ The same in Python (same model file, same values):
 
 ```python
 from superslim import SuperSLIM, download_model
-m = SuperSLIM.load(download_model("open-v4"))
+m = SuperSLIM.load(download_model("open-v5"))
 res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 res.top("EGFR", n=10)
+m.screen("cd4_rest", n=10).rows()[:10]
+sig = dict(zip(res.output_genes, -res.values[1]))
+m.reverse(sig, "cd4_rest").top(5)
 ```
 
 ## The model files

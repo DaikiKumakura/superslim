@@ -25,7 +25,7 @@ measured in a system they are hypotheses.
 }
 \examples{
 \dontrun{
-m <- ss_load(ss_download("open-v3"))
+m <- ss_load(ss_download("open-v5"))
 p <- ss_predict(m, c("TP53", "EGFR"), "cd4_rest")
 ss_top(p, "EGFR", n = 10)
 }

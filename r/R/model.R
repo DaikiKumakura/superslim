@@ -22,7 +22,7 @@ unpack_q4 <- function(packed, scale, nrow, ncol) {
 #' @return An object of class `superslim_model`.
 #' @examples
 #' \dontrun{
-#' m <- ss_load(ss_download("open-v4"))
+#' m <- ss_load(ss_download("open-v5"))
 #' m
 #' }
 #' @export
@@ -40,7 +40,8 @@ ss_load <- function(path) {
          codes = sweep(z[[paste0("cx/", n, "/codes")]] * as.numeric(z[[paste0("cx/", n, "/scale")]]), 2L, z[[paste0("cx/", n, "/std")]], "/"))
   })
   out <- lapply(stats::setNames(systems, systems), function(n) split_names(z[[paste0("sys/", n, "/genes_b")]]))
-  structure(list(z = z, catalog = catalog, X = X, systems = systems, sources = sources, cx = cx, output = out), class = "superslim_model")
+  structure(list(z = z, catalog = catalog, X = X, systems = systems, sources = sources, cx = cx, output = out,
+                 cache = new.env(parent = emptyenv())), class = "superslim_model")
 }
 
 #' @export
@@ -88,19 +89,75 @@ check_line <- function(model, line) {
   }
 }
 
-mlp_forward <- function(z, line, Xs) {
-  p <- paste0("sys/", line, "_")
-  nets <- lapply(seq_len(as.integer(z[[paste0(p, "mlp_n")]])) - 1L, function(s) {
+# Dequantized arrays of one system, built on its first use and kept in the model's cache environment.
+ss_head <- function(model, line) {
+  h <- model$cache[[line]]
+  if (!is.null(h)) return(h)
+  z <- model$z; p <- paste0("sys/", line, "/"); q <- paste0("sys/", line, "_")
+  nets <- lapply(seq_len(as.integer(z[[paste0(q, "mlp_n")]])) - 1L, function(s) {
+    lapply(0:2, function(layer) list(W = z[[sprintf("%smlp%d_w%d", q, s, layer)]] * z[[sprintf("%smlp%d_s%d", q, s, layer)]],
+                                      b = z[[sprintf("%smlp%d_b%d", q, s, layer)]]))
+  })
+  h <- list(sources = split_names(z[[paste0(p, "sources_b")]]), x_mean = z[[paste0(p, "x_mean")]], x_sd = z[[paste0(p, "x_sd")]],
+            x_scale = z[[paste0(p, "x_scale")]], W = z[[paste0(p, "W")]], alpha = as.numeric(z[[paste0(p, "alpha")]]), nets = nets,
+            B = z[[paste0(p, "basis_q")]] * z[[paste0(p, "basis_scale")]], base = z[[paste0(p, "base16")]], s = as.numeric(z[[paste0(p, "s")]]),
+            ctrl = if (isTRUE(z[[paste0(p, "has_control")]])) z[[paste0(p, "control16")]] * CTRL_SCALE else NULL,
+            own = as.numeric(z[[paste0(p, "own_value")]]))
+  assign(line, h, envir = model$cache)
+  h
+}
+
+mlp_forward <- function(nets, Xs) {
+  outs <- lapply(nets, function(net) {
     x <- Xs
-    for (layer in 0:2) {
-      W <- z[[sprintf("%smlp%d_w%d", p, s, layer)]] * z[[sprintf("%smlp%d_s%d", p, s, layer)]]
-      b <- z[[sprintf("%smlp%d_b%d", p, s, layer)]]
-      x <- sweep(x %*% t(W), 2L, b, "+")
-      if (layer < 2L) x[x < 0] <- 0
+    for (layer in 1:3) {
+      x <- sweep(x %*% t(net[[layer]]$W), 2L, net[[layer]]$b, "+")
+      if (layer < 3L) x[x < 0] <- 0
     }
     x
   })
-  Reduce(`+`, nets) / length(nets)
+  Reduce(`+`, outs) / length(outs)
+}
+
+gene_positions <- function(model, genes) {
+  pos <- match(genes, model$catalog)
+  if (anyNA(pos)) stop("Unsupported input gene (no feature row): ", paste(utils::head(genes[is.na(pos)], 5L), collapse = ", "), call. = FALSE)
+  pos
+}
+
+ss_latent <- function(model, genes, line) {
+  h <- ss_head(model, line)
+  pos <- gene_positions(model, genes)
+  F <- model$X[pos, , drop = FALSE]
+  for (s in h$sources) {
+    cx <- model$cx[[s]]
+    j <- match(pos - 1L, cx$idx)
+    C <- matrix(0, length(genes), ncol(cx$codes)); av <- matrix(0, length(genes), 1L)
+    ok <- !is.na(j)
+    if (any(ok)) { C[ok, ] <- cx$codes[j[ok], , drop = FALSE]; av[ok, 1L] <- 1 }
+    F <- cbind(F, C, av)
+  }
+  Xs <- sweep(sweep(F, 2L, h$x_mean, "-"), 2L, h$x_sd, "/")
+  Xs <- sweep(Xs, 2L, h$x_scale, "*")
+  (1 - h$alpha) * (Xs %*% h$W) + h$alpha * mlp_forward(h$nets, Xs)
+}
+
+# Predicted changes of the output genes `cols` (all if NULL) for `genes`, as a matrix (rows: genes).
+ss_raw <- function(model, genes, line, cols = NULL) {
+  h <- ss_head(model, line)
+  Z <- ss_latent(model, genes, line)
+  B <- h$B; base <- h$base; ctrl <- h$ctrl; og <- model$output[[line]]
+  if (!is.null(cols)) { B <- B[, cols, drop = FALSE]; base <- base[cols]; if (!is.null(ctrl)) ctrl <- ctrl[cols]; og <- og[cols] }
+  n <- nrow(Z)
+  raw <- h$s * (Z %*% B) + rep(base, each = n)  # same values as sweep(), faster on large matrices
+  if (!is.null(ctrl)) {
+    cr <- rep(ctrl, each = n)
+    raw <- pmax(raw + cr, 0) - cr
+  }
+  j <- match(genes, og); ok <- !is.na(j)  # the perturbed gene itself is set to a constant
+  raw[cbind(which(ok), j[ok])] <- h$own
+  dimnames(raw) <- list(genes, og)
+  raw
 }
 
 #' Predict the response to knocking down genes
@@ -117,7 +174,7 @@ mlp_forward <- function(z, line, Xs) {
 #'   (a matrix with one row per gene and one column per output gene).
 #' @examples
 #' \dontrun{
-#' m <- ss_load(ss_download("open-v4"))
+#' m <- ss_load(ss_download("open-v5"))
 #' p <- ss_predict(m, c("TP53", "EGFR"), "cd4_rest")
 #' ss_top(p, "EGFR", n = 10)
 #' }
@@ -125,37 +182,8 @@ mlp_forward <- function(z, line, Xs) {
 ss_predict <- function(model, genes, line) {
   check_line(model, line)
   genes <- as.character(genes)
-  pos <- match(genes, model$catalog)
-  if (anyNA(pos)) stop("Unsupported input gene (no feature row): ", paste(utils::head(genes[is.na(pos)], 5L), collapse = ", "), call. = FALSE)
-  z <- model$z; p <- paste0("sys/", line, "/")
-  F <- model$X[pos, , drop = FALSE]
-  for (s in split_names(z[[paste0(p, "sources_b")]])) {
-    cx <- model$cx[[s]]
-    j <- match(pos - 1L, cx$idx)
-    C <- matrix(0, length(genes), ncol(cx$codes)); av <- matrix(0, length(genes), 1L)
-    ok <- !is.na(j)
-    if (any(ok)) { C[ok, ] <- cx$codes[j[ok], , drop = FALSE]; av[ok, 1L] <- 1 }
-    F <- cbind(F, C, av)
-  }
-  Xs <- sweep(sweep(F, 2L, z[[paste0(p, "x_mean")]], "-"), 2L, z[[paste0(p, "x_sd")]], "/")
-  Xs <- sweep(Xs, 2L, z[[paste0(p, "x_scale")]], "*")
-  a <- as.numeric(z[[paste0(p, "alpha")]])
-  Z <- (1 - a) * (Xs %*% z[[paste0(p, "W")]]) + a * mlp_forward(z, line, Xs)
-  B <- z[[paste0(p, "basis_q")]] * z[[paste0(p, "basis_scale")]]
-  raw <- sweep(as.numeric(z[[paste0(p, "s")]]) * (Z %*% B), 2L, z[[paste0(p, "base16")]], "+")
-  if (isTRUE(z[[paste0(p, "has_control")]])) {
-    ctrl <- z[[paste0(p, "control16")]] * CTRL_SCALE
-    raw <- pmax(sweep(raw, 2L, ctrl, "+"), 0)
-    raw <- sweep(raw, 2L, ctrl, "-")
-  }
-  og <- model$output[[line]]
-  own <- as.numeric(z[[paste0(p, "own_value")]])
-  for (i in seq_along(genes)) {
-    j <- match(genes[i], og)
-    if (!is.na(j)) raw[i, j] <- own
-  }
-  dimnames(raw) <- list(genes, og)
-  structure(list(line = line, genes = genes, output_genes = og, values = raw), class = "superslim_prediction")
+  raw <- ss_raw(model, genes, line)
+  structure(list(line = line, genes = genes, output_genes = model$output[[line]], values = raw), class = "superslim_prediction")
 }
 
 #' @export

@@ -1,6 +1,6 @@
 # Attribution and terms
 
-The model file is a derivative of the data below. Terms were checked on 2026-11-20 (KOLF2.1J: 2026-11-23; RPE1, Jurkat, HepG2: 2026-11-27). The model file is distributed under **CC BY-NC-SA 4.0** because one input (X-Atlas/Orion) carries that licence; changes made: aggregation of single-cell data to per-gene mean responses, compression into a low-rank model with a small neural network, quantization.
+The model file is a derivative of the data below. Terms were checked on 2026-11-20 (KOLF2.1J: 2026-11-23; RPE1, Jurkat, HepG2: 2026-11-27; DepMap and OmniPath: 2026-12-01). The model file is distributed under **CC BY-NC-SA 4.0** because one input (X-Atlas/Orion) carries that licence; changes made: aggregation of single-cell data to per-gene mean responses, compression into a low-rank model with a small neural network, quantization.
 
 | Source | Used for | Licence and obligation |
 |---|---|---|
@@ -15,6 +15,8 @@ The model file is a derivative of the data below. Terms were checked on 2026-11-
 | **ESM-2** protein language model embeddings (Lin et al., Science 2023) | gene features | MIT |
 | **Reactome** pathways | gene features | CC0 |
 | **Gene Ontology** | gene features | CC BY 4.0 |
+| **DepMap 24Q4 Public**, `CRISPRGeneEffect.csv` (Broad Institute; figshare 27993248) | gene features (open-v5) | CC BY 4.0 — credit DepMap, Broad (2024): *DepMap 24Q4 Public*, figshare+, dataset |
+| **OmniPath** web service (`omnipath` and `collectri` interaction tables; retrieved 2026-12-01), only relations supported by at least one source database under CC BY 3.0/4.0, CC0, MIT, BSD or Apache 2.0 | gene features (open-v5) | per source database. Used: ACSN, Adhesome, AlzPathway, BioGRID, CA1, CellPhoneDB, Cui2007, EMBRACE, ENCODE (distal and proximal), HuRI, IntAct, Lit-BM-17, Macrophage, ProtMapper, Ramilowski2015, SIGNOR, SPIKE, Wojtowicz2020, connectomeDB2020 and scConnect (CC BY 3.0/4.0 or MIT; licence of each in `provenance.json`). Cite Türei et al., *Integrated intra- and intercellular signaling knowledge for multicellular omics analysis*, Molecular Systems Biology 2021, and Müller-Dott et al., *Expanding the coverage of regulons from high-confidence prior knowledge for accurate estimation of transcription factor activities*, Nucleic Acids Research 2023 (CollecTRI) |
 
 Not used: Kaden et al. RPE1 data, A549 (GSE345058), H1 (Arc), Pan et al. H1 pseudo-bulk, the K562 essential-gene screen, and the original GEO deposit of the HepG2 and Jurkat data (GSE264667; the model uses the scPerturb redistribution listed above instead) — their terms are unverified or absent. `provenance.json` lists each input file with its SHA-256.
 

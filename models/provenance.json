@@ -1,7 +1,89 @@
 {
+  "format": "superslim-open-v1",
+  "catalog_columns": 260,
+  "features": "features_pca.npz X_full (STRING, ESM-2, Reactome, GO) + features_v5.npz F_dep (DepMap 24Q4, CC BY 4.0) + F_reg (OmniPath, licence-filtered)",
+  "data_manifest": {
+    "responses_used": false,
+    "depmap": {
+      "file": "data/external/depmap/CRISPRGeneEffect.csv",
+      "sha256": "3d8f3ec6dbf2db7ff834b79b508622ec0b226f3518003fe96ecf5a4fcf167e3b",
+      "cell_lines": 1178,
+      "gene_columns": 17916,
+      "mapping": {
+        "symbol": 13976,
+        "entrez": 1,
+        "old_catalog_symbol": 331,
+        "unmapped": 3608
+      },
+      "catalog_genes_covered": 14252
+    },
+    "regulatory": {
+      "files": {
+        "collectri": {
+          "file": "data/external/omnipath/collectri.tsv",
+          "sha256": "d750b08a6da513bd3f2b57d42ec4349b90aad8ee331f5f44b06caa5880fac85c",
+          "rows": 64516,
+          "rows_kept": 4546
+        },
+        "omnipath": {
+          "file": "data/external/omnipath/omnipath.tsv",
+          "sha256": "b14952028e6ff8b0af4fda1b13055376d2acf2073e48d085875c48a7040e297e",
+          "rows": 86189,
+          "rows_kept": 77467
+        }
+      },
+      "resources_sha256": "4064ee6eca41f1f2acb1fd40cc82eacc157f2f8b274f7cf7f60f0443a3427672",
+      "retrieved_at": "2026-12-01T11:21:59Z",
+      "allowed_licenses": [
+        "Apache 2.0",
+        "BSD",
+        "CC BY 3.0",
+        "CC BY 4.0",
+        "CC0 1.0",
+        "MIT"
+      ],
+      "resources_used": {
+        "ACSN": "CC BY 4.0",
+        "Adhesome": "CC BY 4.0",
+        "AlzPathway": "CC BY 3.0",
+        "BioGRID": "MIT",
+        "CA1": "CC BY 4.0",
+        "CellPhoneDB": "MIT",
+        "Cui2007": "CC BY 4.0",
+        "EMBRACE": "CC BY 4.0",
+        "ENCODE-distal": "CC BY 4.0",
+        "ENCODE-proximal": "CC BY 4.0",
+        "HuRI": "CC BY 4.0",
+        "IntAct": "CC BY 4.0",
+        "Lit-BM-17": "CC BY 4.0",
+        "Macrophage": "CC BY 4.0",
+        "ProtMapper": "CC BY 4.0",
+        "Ramilowski2015": "CC BY 4.0",
+        "SIGNOR": "CC BY 4.0",
+        "SPIKE": "CC BY 4.0",
+        "Wojtowicz2020": "CC BY 4.0",
+        "connectomeDB2020": "MIT",
+        "scConnect": "MIT"
+      },
+      "edges_on_catalog": 45096,
+      "catalog_genes_covered": 6565
+    },
+    "output": "data/features_v5.npz",
+    "output_sha256": "67c2cdbaf81df09293f62f51135a084e429692ba0cf7723fc4ebc3f955df1fb7"
+  },
   "systems": {
     "k562_gwps": {
       "license": "CC BY 4.0 (Zenodo 13350497)",
+      "setting": {
+        "F": "F3",
+        "S": "S1",
+        "D": "D1",
+        "K": 48,
+        "lam_mult": 0.3,
+        "s": 1.0,
+        "alpha": 0.25
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/k562_gwps_means_log.npz",
@@ -10,17 +92,22 @@
       ],
       "n_train_targets": 9174,
       "validated": {
-        "signal": 0.16752833182996912,
-        "signal_ci": [
-          0.1581375155229692,
-          0.17701387528853677
-        ],
-        "gain_vs_zero_percent": 2.7216848737243624,
-        "gain_vs_base_percent": 2.405197198049191
+        "signal": 0.19024118513041474,
+        "open_v4_signal": 0.16752833182996912
       }
     },
     "hct116": {
       "license": "CC BY-NC-SA 4.0 (X-Atlas/Orion)",
+      "setting": {
+        "F": "F3",
+        "S": "S1",
+        "D": "D0",
+        "K": 48,
+        "lam_mult": 0.3,
+        "s": 1.0,
+        "alpha": 0.25
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/orion/orion_HCT116_delta.npz",
@@ -29,17 +116,22 @@
       ],
       "n_train_targets": 12519,
       "validated": {
-        "signal": 0.08568418650669853,
-        "signal_ci": [
-          0.07769810145796721,
-          0.09387921160317733
-        ],
-        "gain_vs_zero_percent": 1.0298396397805052,
-        "gain_vs_base_percent": 0.8634993869915613
+        "signal": 0.09547090434700328,
+        "open_v4_signal": 0.08568418650669853
       }
     },
     "hek293t": {
       "license": "CC BY-NC-SA 4.0 (X-Atlas/Orion)",
+      "setting": {
+        "F": "F0",
+        "S": "S0",
+        "D": "D0",
+        "K": 24,
+        "lam_mult": 0.3,
+        "s": 1.5,
+        "alpha": 0.25
+      },
+      "adopted_new_setting": false,
       "inputs": [
         {
           "file": "data/external/orion/orion_HEK293T_delta.npz",
@@ -49,16 +141,21 @@
       "n_train_targets": 13128,
       "validated": {
         "signal": 0.10366002983567237,
-        "signal_ci": [
-          0.09070044251462797,
-          0.11694281498166778
-        ],
-        "gain_vs_zero_percent": 1.1328613487012513,
-        "gain_vs_base_percent": 0.9703962186795219
+        "open_v4_signal": 0.10366002983567237
       }
     },
     "cd4_rest": {
       "license": "MIT with use terms (CZ Virtual Cell Models)",
+      "setting": {
+        "F": "F0",
+        "S": "S0",
+        "D": "D0",
+        "K": 24,
+        "lam_mult": 0.3,
+        "s": 1.5,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": false,
       "inputs": [
         {
           "file": "data/external/cd4_marson/cd4_Rest_pseudobulk.npz",
@@ -68,16 +165,21 @@
       "n_train_targets": 10484,
       "validated": {
         "signal": 0.5479550087662045,
-        "signal_ci": [
-          0.5386829167878519,
-          0.5569663907075273
-        ],
-        "gain_vs_zero_percent": 17.47251918507529,
-        "gain_vs_base_percent": 16.83886018990736
+        "open_v4_signal": 0.5479550087662045
       }
     },
     "cd4_stim8hr": {
       "license": "MIT with use terms (CZ Virtual Cell Models)",
+      "setting": {
+        "F": "F0",
+        "S": "S0",
+        "D": "D0",
+        "K": 32,
+        "lam_mult": 0.3,
+        "s": 1.5,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/cd4_marson/cd4_Stim8hr_pseudobulk.npz",
@@ -86,17 +188,22 @@
       ],
       "n_train_targets": 10549,
       "validated": {
-        "signal": 0.554637986518012,
-        "signal_ci": [
-          0.5473422123567112,
-          0.5620845463014841
-        ],
-        "gain_vs_zero_percent": 16.793364110898846,
-        "gain_vs_base_percent": 16.318065964429536
+        "signal": 0.5556730253710042,
+        "open_v4_signal": 0.554637986518012
       }
     },
     "cd4_stim48hr": {
       "license": "MIT with use terms (CZ Virtual Cell Models)",
+      "setting": {
+        "F": "F0",
+        "S": "S0",
+        "D": "D0",
+        "K": 24,
+        "lam_mult": 0.3,
+        "s": 1.5,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": false,
       "inputs": [
         {
           "file": "data/external/cd4_marson/cd4_Stim48hr_pseudobulk.npz",
@@ -106,16 +213,21 @@
       "n_train_targets": 10523,
       "validated": {
         "signal": 0.5214615739534999,
-        "signal_ci": [
-          0.5127665386169238,
-          0.5303227096063106
-        ],
-        "gain_vs_zero_percent": 14.80811320693874,
-        "gain_vs_base_percent": 14.441601892179659
+        "open_v4_signal": 0.5214615739534999
       }
     },
     "kolf2_strong": {
       "license": "CC BY 4.0 (figshare+ 27261219, KOLF2.1J strong perturbations)",
+      "setting": {
+        "F": "F0",
+        "S": "S0",
+        "D": "D0",
+        "K": 24,
+        "lam_mult": 0.3,
+        "s": 1.5,
+        "alpha": 0.25
+      },
+      "adopted_new_setting": false,
       "inputs": [
         {
           "file": "data/external/kolf2_1j/kolf2_strong_means_log.npz",
@@ -125,16 +237,21 @@
       "n_train_targets": 1525,
       "validated": {
         "signal": 0.2007546573041403,
-        "signal_ci": [
-          0.171518354357574,
-          0.22813505592363575
-        ],
-        "gain_vs_zero_percent": 12.754129757316164,
-        "gain_vs_base_percent": 2.0352206918444553
+        "open_v4_signal": 0.2007546573041403
       }
     },
     "rpe1_essential": {
       "license": "CC BY 4.0 (scPerturb Zenodo 13350497; Replogle 2022 RPE1)",
+      "setting": {
+        "F": "F3",
+        "S": "S1",
+        "D": "D0",
+        "K": 48,
+        "lam_mult": 0.3,
+        "s": 1.0,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/scperturb/rpe1_essential_means_log.npz",
@@ -143,17 +260,22 @@
       ],
       "n_train_targets": 2012,
       "validated": {
-        "signal": 0.48051586095061927,
-        "signal_ci": [
-          0.44437394051695744,
-          0.5151430123092845
-        ],
-        "gain_vs_zero_percent": 21.103021640757177,
-        "gain_vs_base_percent": 13.268808449260696
+        "signal": 0.5469801740273346,
+        "open_v4_signal": 0.48051586095061927
       }
     },
     "jurkat_essential": {
       "license": "CC BY 4.0 as redistributed by scPerturb (Zenodo 13350497; Nadig 2024 Jurkat; original GEO GSE264667 states no separate licence)",
+      "setting": {
+        "F": "F3",
+        "S": "S1",
+        "D": "D0",
+        "K": 48,
+        "lam_mult": 0.3,
+        "s": 1.0,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/scperturb/jurkat_essential_means_log.npz",
@@ -162,17 +284,22 @@
       ],
       "n_train_targets": 2134,
       "validated": {
-        "signal": 0.36906567873599694,
-        "signal_ci": [
-          0.34430982477794486,
-          0.39279166605128535
-        ],
-        "gain_vs_zero_percent": 10.733571980294062,
-        "gain_vs_base_percent": 8.064722437048621
+        "signal": 0.41882612683072684,
+        "open_v4_signal": 0.36906567873599694
       }
     },
     "hepg2_essential": {
       "license": "CC BY 4.0 as redistributed by scPerturb (Zenodo 13350497; Nadig 2024 HepG2; original GEO GSE264667 states no separate licence)",
+      "setting": {
+        "F": "F3",
+        "S": "S1",
+        "D": "D0",
+        "K": 48,
+        "lam_mult": 0.3,
+        "s": 1.0,
+        "alpha": 0.5
+      },
+      "adopted_new_setting": true,
       "inputs": [
         {
           "file": "data/external/scperturb/hepg2_essential_means_log.npz",
@@ -181,17 +308,11 @@
       ],
       "n_train_targets": 1817,
       "validated": {
-        "signal": 0.4199155767328833,
-        "signal_ci": [
-          0.38862272878333326,
-          0.4508945205397905
-        ],
-        "gain_vs_zero_percent": 15.409276331036237,
-        "gain_vs_base_percent": 12.211209312655754
+        "signal": 0.461914009097184,
+        "open_v4_signal": 0.4199155767328833
       }
     }
   },
-  "features": "features_pca.npz X_full (STRING, ESM-2, Reactome, GO; responses_used False)",
   "source_only_inputs": {
     "hipsc": {
       "license": "MIT (figshare 26819743)",

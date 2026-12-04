@@ -50,6 +50,45 @@ class Prediction:
         return [(str(self.output_genes[j]), float(v[j])) for j in order[:n]]
 
 
+@dataclass
+class Screen:
+    """Strongest predicted changes for many perturbed genes: ``hits[i, k]`` is the output gene ranked ``k + 1`` for ``genes[i]``, ``values[i, k]`` its change."""
+
+    line: str
+    direction: str
+    genes: List[str]
+    hits: np.ndarray
+    values: np.ndarray
+
+    def rows(self) -> List[tuple]:
+        """Long format: one ``(gene, rank, output_gene, change)`` per hit."""
+        return [(g, k + 1, str(self.hits[i, k]), float(self.values[i, k])) for i, g in enumerate(self.genes) for k in range(self.hits.shape[1])]
+
+
+@dataclass
+class Ranking:
+    """Candidate perturbations ranked by the correlation of their predicted response with a signature (see ``SuperSLIM.reverse``)."""
+
+    line: str
+    mode: str
+    n_signature_genes: int
+    genes: List[str]
+    scores: np.ndarray
+
+    def top(self, n: int = 20) -> List[tuple]:
+        return [(g, float(v)) for g, v in zip(self.genes[:n], self.scores[:n])]
+
+
+def _top_k(V: np.ndarray, n: int, direction: str) -> np.ndarray:
+    """Column indices of the ``n`` smallest (``down``) or largest (``up``) values of each row, in order; equal values keep the lower index first."""
+    S = V if direction == "down" else -V
+    n = min(n, S.shape[1])
+    part = np.argpartition(S, n - 1, axis=1)[:, :n] if n < S.shape[1] else np.tile(np.arange(S.shape[1]), (len(S), 1))
+    vals = np.take_along_axis(S, part, 1)
+    order = np.lexsort((part, vals), axis=1)
+    return np.take_along_axis(part, order, 1)
+
+
 class SuperSLIM:
     def __init__(self, arrays: Dict[str, np.ndarray]):
         z = self.z = dict(arrays)
@@ -64,10 +103,28 @@ class SuperSLIM:
         for n in self._systems:
             lg = _names(z[f"sys/{n}/genes_b"])
             self._out[n] = (lg, {g: i for i, g in enumerate(lg)})
-        self._cx = {}
-        for n in self._sources:
+        self._cx: Dict[str, tuple] = {}
+        self._heads: Dict[str, dict] = {}  # dequantized arrays of a system, built on its first use and reused
+
+    def _source(self, n: str) -> tuple:
+        if n not in self._cx:
+            z = self.z
             idx = z[f"cx/{n}/idx"].astype(int)
             self._cx[n] = ({int(g): i for i, g in enumerate(idx)}, z[f"cx/{n}/codes"].astype(np.float32) * float(z[f"cx/{n}/scale"]) / z[f"cx/{n}/std"])
+        return self._cx[n]
+
+    def _head(self, line: str) -> dict:
+        h = self._heads.get(line)
+        if h is None:
+            z = self.z
+            p, q = f"sys/{line}/", f"sys/{line}_"
+            nets = [[(z[f"{q}mlp{s}_w{layer}"].astype(np.float32) * z[f"{q}mlp{s}_s{layer}"][:, None], z[f"{q}mlp{s}_b{layer}"].astype(np.float32)) for layer in range(3)]
+                    for s in range(int(z[q + "mlp_n"]))]
+            h = {"sources": [str(x) for x in _names(z[p + "sources_b"])], "x_mean": z[p + "x_mean"], "x_sd": z[p + "x_sd"], "x_scale": z[p + "x_scale"], "W": z[p + "W"],
+                 "alpha": float(z[p + "alpha"]), "nets": nets, "B": z[p + "basis_q"].astype(np.float32) * z[p + "basis_scale"][:, None], "base": z[p + "base16"].astype(np.float32),
+                 "s": float(z[p + "s"]), "ctrl": z[p + "control16"].astype(np.float32) * np.float32(CTRL_SCALE) if bool(z[p + "has_control"]) else None, "own": float(z[p + "own_value"])}
+            self._heads[line] = h
+        return h
 
     # ------------------------------------------------------------------ loading / introspection
     @classmethod
@@ -109,29 +166,33 @@ class SuperSLIM:
             raise ValueError("Unsupported input gene (no feature row): " + ", ".join(miss[:5]))
         return self._X[[self._lookup[g] for g in names]]
 
-    def _mlp(self, prefix: str, Xs: np.ndarray) -> np.ndarray:
-        z = self.z
-        p = prefix + "_"
+    @staticmethod
+    def _mlp(nets: list, Xs: np.ndarray) -> np.ndarray:
         outs = []
-        for s in range(int(z[p + "mlp_n"])):
+        for net in nets:
             x = Xs.astype(np.float32)
-            for layer in range(3):
-                W = z[f"{p}mlp{s}_w{layer}"].astype(np.float32) * z[f"{p}mlp{s}_s{layer}"][:, None]
-                x = x @ W.T + z[f"{p}mlp{s}_b{layer}"].astype(np.float32)
+            for layer, (W, b) in enumerate(net):
+                x = x @ W.T + b
                 if layer < 2:
                     x = np.maximum(x, 0)
             outs.append(x)
         return np.mean(outs, axis=0)
 
-    def predict(self, genes: Iterable[str], line: str) -> Prediction:
-        """Predict the response of ``line`` to perturbing each gene in ``genes``."""
-        names = list(genes)
-        self._check_line(line)
-        z = self.z
-        p = f"sys/{line}/"
+    def _background(self, line: str) -> np.ndarray:
+        """The average predicted response over every input gene, computed in the latent space (base + s * mean latent @ basis; no floor)."""
+        h = self._head(line)
+        if "background" not in h:
+            names = self.genes()
+            Zs = [self._latent(names[i:i + 2000], line) for i in range(0, len(names), 2000)]
+            mz = np.concatenate(Zs).astype(np.float64).mean(0)
+            h["background"] = h["base"].astype(np.float64) + h["s"] * (mz @ h["B"].astype(np.float64))
+        return h["background"]
+
+    def _latent(self, names: List[str], line: str) -> np.ndarray:
+        h = self._head(line)
         F = [self._x(names)]
-        for s in [str(x) for x in _names(z[p + "sources_b"])]:
-            lookup, codes = self._cx[s]
+        for s in h["sources"]:
+            lookup, codes = self._source(s)
             C = np.zeros((len(names), codes.shape[1]), np.float32)
             av = np.zeros((len(names), 1), np.float32)
             for i, g in enumerate(names):
@@ -141,21 +202,121 @@ class SuperSLIM:
                     av[i, 0] = 1.0
             F += [C, av]
         F = np.column_stack(F).astype(np.float32)
-        Xs = (F - z[p + "x_mean"]) / z[p + "x_sd"] * z[p + "x_scale"]
-        a = float(z[p + "alpha"])
-        Z = (1 - a) * (Xs @ z[p + "W"]) + a * self._mlp(f"sys/{line}", Xs)
-        B = z[p + "basis_q"].astype(np.float32) * z[p + "basis_scale"][:, None]
-        raw = (z[p + "base16"].astype(np.float32) + float(z[p + "s"]) * (Z @ B)).astype(np.float32)
-        if bool(z[p + "has_control"]):  # expression (control + change) cannot go below zero
-            ctrl = z[p + "control16"].astype(np.float32) * np.float32(CTRL_SCALE)
+        Xs = (F - h["x_mean"]) / h["x_sd"] * h["x_scale"]
+        a = h["alpha"]
+        return (1 - a) * (Xs @ h["W"]) + a * self._mlp(h["nets"], Xs)
+
+    def _raw(self, names: List[str], line: str, cols: Optional[np.ndarray] = None) -> np.ndarray:
+        """Predicted changes of the output genes ``cols`` (all if None) for the input genes ``names``."""
+        h = self._head(line)
+        Z = self._latent(names, line)
+        if cols is None:
+            B, base, ctrl = h["B"], h["base"], h["ctrl"]
+        else:
+            B, base, ctrl = h["B"][:, cols], h["base"][cols], (None if h["ctrl"] is None else h["ctrl"][cols])
+        raw = (base + h["s"] * (Z @ B)).astype(np.float32)
+        if ctrl is not None:  # expression (control + change) cannot go below zero
             raw = np.maximum(raw + ctrl, 0) - ctrl
         lg, gpos = self._out[line]
-        own = float(z[p + "own_value"])
+        colpos = gpos if cols is None else {str(lg[c]): k for k, c in enumerate(cols)}
         for i, g in enumerate(names):  # the perturbed gene itself is set to a constant
-            j = gpos.get(g)
+            j = colpos.get(g)
             if j is not None:
-                raw[i, j] = own
-        return Prediction(line, names, lg, raw)
+                raw[i, j] = h["own"]
+        return raw
+
+    def predict(self, genes: Iterable[str], line: str) -> Prediction:
+        """Predict the response of ``line`` to perturbing each gene in ``genes``."""
+        names = list(genes)
+        self._check_line(line)
+        return Prediction(line, names, self._out[line][0], self._raw(names, line))
+
+    def _columns(self, line: str, output_genes: Sequence[str]) -> np.ndarray:
+        gpos = self._out[line][1]
+        miss = [g for g in output_genes if g not in gpos]
+        if miss:
+            raise ValueError(f"Not an output gene of '{line}': " + ", ".join(miss[:5]))
+        return np.array([gpos[g] for g in output_genes], int)
+
+    def _chunks(self, genes: Optional[Iterable[str]], chunk: int):
+        names = self.genes() if genes is None else list(genes)
+        self._x(names)  # check every gene before any work
+        for i in range(0, len(names), chunk):
+            yield names[i:i + chunk]
+
+    def screen(self, line: str, genes: Optional[Iterable[str]] = None, n: int = 20, direction: str = "down",
+               output_genes: Optional[Sequence[str]] = None, include_self: bool = False, chunk: int = 1000):
+        """Predict many perturbations (default: every input gene) in chunks and keep only what is needed.
+
+        Without ``output_genes``: the ``n`` strongest decreases (``direction='down'``) or increases (``'up'``) for each perturbed gene, as a
+        :class:`Screen`; the perturbed gene itself is left out unless ``include_self``. With ``output_genes``: a :class:`Prediction` restricted to
+        those output genes. Memory grows with ``chunk`` times the number of output genes, not with the number of perturbed genes."""
+        self._check_line(line)
+        if direction not in ("down", "up"):
+            raise ValueError("direction must be 'down' or 'up'")
+        lg, gpos = self._out[line]
+        if output_genes is not None:
+            cols = self._columns(line, list(output_genes))
+            parts, names = [], []
+            for part in self._chunks(genes, chunk):
+                parts.append(self._raw(part, line, cols))
+                names += part
+            return Prediction(line, names, lg[cols], np.vstack(parts) if parts else np.zeros((0, len(cols)), np.float32))
+        hits, vals, names = [], [], []
+        k = max(0, min(n, len(lg) - (0 if include_self else 1)))
+        for part in self._chunks(genes, chunk):
+            V = self._raw(part, line)
+            if not include_self:
+                for i, g in enumerate(part):
+                    j = gpos.get(g)
+                    if j is not None:
+                        V[i, j] = np.inf if direction == "down" else -np.inf
+            idx = _top_k(V, k, direction)
+            hits.append(lg[idx])
+            vals.append(np.take_along_axis(V, idx, 1))
+            names += part
+        return Screen(line, direction, names, np.vstack(hits) if hits else np.zeros((0, k), lg.dtype), np.vstack(vals) if vals else np.zeros((0, k), np.float32))
+
+    def reverse(self, signature: Dict[str, float], line: str, genes: Optional[Iterable[str]] = None, mode: str = "reverse",
+                specific: bool = True, min_genes: int = 10, chunk: int = 1000) -> Ranking:
+        """Rank perturbations by how strongly their predicted response opposes (``mode='reverse'``) or matches (``'mimic'``) a signature.
+
+        ``signature`` maps output genes to a change (for example a disease-versus-healthy log fold change). A candidate's score is the Pearson
+        correlation between its predicted changes and the signature, over the signature genes that are output genes of ``line`` (the candidate's
+        own gene is left out). With ``specific`` (default) the background, the average predicted response over every input gene of ``line``, is
+        subtracted from each prediction first, so that the score reflects what is specific to a perturbation rather than the response shared by
+        most knockdowns (predicted responses are strongly correlated across perturbations). ``reverse`` lists the most negative scores first, ``mimic`` the most positive. The ranking generates
+        hypotheses; reversing a signature is not evidence of a therapeutic effect."""
+        self._check_line(line)
+        if mode not in ("reverse", "mimic"):
+            raise ValueError("mode must be 'reverse' or 'mimic'")
+        gpos = self._out[line][1]
+        sig = [(g, float(v)) for g, v in signature.items() if g in gpos and np.isfinite(v)]
+        if len(sig) < min_genes:
+            raise ValueError(f"Only {len(sig)} signature genes are output genes of '{line}' (need at least {min_genes}).")
+        sg = [g for g, _ in sig]
+        cols = np.array([gpos[g] for g in sg], int)
+        y = np.array([v for _, v in sig], np.float64)
+        spos = {g: k for k, g in enumerate(sg)}
+        names, scores = [], []
+        for part in self._chunks(genes, chunk):
+            P = self._raw(part, line, cols).astype(np.float64)
+            if specific:
+                P = P - self._background(line)[cols]
+            M = np.ones(P.shape, bool)
+            for i, g in enumerate(part):
+                j = spos.get(g)
+                if j is not None:
+                    M[i, j] = False
+            cnt = M.sum(1)
+            a = np.where(M, P - (np.where(M, P, 0).sum(1) / cnt)[:, None], 0)
+            b = np.where(M, y[None, :] - (np.where(M, y[None, :], 0).sum(1) / cnt)[:, None], 0)
+            den = np.sqrt((a * a).sum(1) * (b * b).sum(1))
+            scores.append(np.where(den > 1e-12, (a * b).sum(1) / np.maximum(den, 1e-300), 0.0))
+            names += part
+        sc = np.concatenate(scores) if scores else np.zeros(0)
+        order = np.argsort(sc if mode == "reverse" else -sc, kind="stable")
+        return Ranking(line, mode, len(sg), [names[i] for i in order], sc[order])
 
     def compare(self, gene: str, lines: Optional[Sequence[str]] = None) -> Dict[str, Prediction]:
         """The same gene's predicted response in several systems (each in its own output genes and units)."""

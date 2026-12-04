@@ -19,7 +19,7 @@ Only the systems in the file can be predicted; there is no transfer to unseen ce
 }
 \examples{
 \dontrun{
-m <- ss_load(ss_download("open-v3"))
+m <- ss_load(ss_download("open-v5"))
 m
 }
 }

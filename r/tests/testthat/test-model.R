@@ -54,4 +54,44 @@ test_that("the released model matches the Python package (needs SUPERSLIM_MODEL 
     expect_equal(unname(p$values), unname(g[[line]]), tolerance = 1e-5, label = line)
     expect_lt(max(abs(unname(p$values) - unname(g[[line]]))), 1e-6, label = paste(line, "maximum absolute difference"))
   }
+  s <- ss_screen(m, "cd4_rest", genes = g$screen_genes, n = 10)
+  expect_identical(s$output_gene, as.vector(g$screen_hits))  # read_npz returns string arrays flattened in row order
+  expect_lt(max(abs(matrix(s$change, ncol = 10, byrow = TRUE) - g$screen_values)), 1e-6)
+  r <- ss_reverse(m, stats::setNames(as.vector(g$reverse_signature), ss_output_genes(m, "cd4_rest")), "cd4_rest", genes = g$screen_genes)
+  expect_identical(r$gene, as.vector(g$reverse_genes))
+  expect_lt(max(abs(r$score - as.vector(g$reverse_scores))), 1e-5)
+})
+
+test_that("ss_screen equals the Python package and a full sort", {
+  m <- ss_load(fx("synthetic_open.npz"))
+  g <- utils::read.csv(fx("golden_screen.csv"), stringsAsFactors = FALSE)
+  s <- ss_screen(m, "sysa", n = 4, chunk = 7)
+  expect_identical(s$gene, g$gene)
+  expect_identical(s$rank, g$rank)
+  expect_identical(s$output_gene, g$output_gene)
+  expect_equal(s$change, g$change, tolerance = 1e-5)
+  p <- ss_predict(m, ss_genes(m), "sysa")
+  up <- ss_screen(m, "sysa", n = 3, direction = "up", include_self = TRUE)
+  for (gene in c("G0", "G7", "G19")) {
+    expect_identical(up$output_gene[up$gene == gene], ss_top(p, gene, n = 3, direction = "up")$gene)
+  }
+  sub <- ss_screen(m, "sysa", genes = c("G3", "G1"), output_genes = c("G1", "O0"), chunk = 1)
+  expect_equal(unname(sub$values), unname(p$values[c("G3", "G1"), c("G1", "O0")]), tolerance = 1e-12)
+  expect_error(ss_screen(m, "sysa", output_genes = "NOPE"), "Not an output gene")
+})
+
+test_that("ss_reverse equals the Python package", {
+  m <- ss_load(fx("synthetic_open.npz"))
+  sg <- utils::read.csv(fx("signature_sysa.csv"), stringsAsFactors = FALSE)
+  sig <- stats::setNames(sg$change, sg$gene)
+  g <- utils::read.csv(fx("golden_reverse.csv"), stringsAsFactors = FALSE)
+  for (spec in c(TRUE, FALSE)) {
+    r <- ss_reverse(m, sig, "sysa", specific = spec, min_genes = 5, chunk = 6)
+    gg <- g[g$specific == if (spec) "True" else "False", ]
+    expect_equal(attr(r, "n_signature_genes"), length(sig))
+    expect_equal(r$score, gg$score, tolerance = 1e-5)
+    expect_identical(r$gene, gg$gene)
+  }
+  expect_true(all(diff(ss_reverse(m, sig, "sysa", mode = "mimic", min_genes = 5)$score) <= 0))
+  expect_error(ss_reverse(m, c(O0 = 1), "sysa"), "signature genes")
 })

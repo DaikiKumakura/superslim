@@ -6,9 +6,11 @@ Trained model files for the SuperSLIM package. This directory holds the document
 
 | File | Systems | Size | Licence |
 |---|---|---|---|
-| `superslim_open_v4.npz` | K562 (genome-wide), HCT116, HEK293T, primary CD4+ T cells (rest, 8 h and 48 h stimulation), KOLF2.1J iPSC (strong-effect targets), RPE1, Jurkat and HepG2 (essential genes) | 5,891,974 bytes | **CC BY-NC-SA 4.0** (non-commercial, share-alike) |
+| `superslim_open_v5.npz` | K562 (genome-wide), HCT116, HEK293T, primary CD4+ T cells (rest, 8 h and 48 h stimulation), KOLF2.1J iPSC (strong-effect targets), RPE1, Jurkat and HepG2 (essential genes) | 7,509,897 bytes | **CC BY-NC-SA 4.0** (non-commercial, share-alike) |
 
-Earlier models stay available as release attachments: `superslim_open_v3.npz` (4,725,210 bytes, SHA-256 `a3bf0c575eef4d93d97c58e71b49b296195c25890ee1795236751aed8353c098`) and `superslim_open_v2.npz` (4,180,253 bytes, SHA-256 `88dd09321133f4a562b29ae1b631dd63d0f9d5e5bb39a85d3f2361af5f924321`). Current model SHA-256: `f2daaaf286ca93aa7b2f9e48264f3aa245a82f08c6d813e34be1e773ab761b92`; all three are in `SHA256SUMS.txt`.
+Earlier models stay available as release attachments: `superslim_open_v4.npz` (5,891,974 bytes, SHA-256 `f2daaaf286ca93aa7b2f9e48264f3aa245a82f08c6d813e34be1e773ab761b92`), `superslim_open_v3.npz` (4,725,210 bytes, SHA-256 `a3bf0c575eef4d93d97c58e71b49b296195c25890ee1795236751aed8353c098`) and `superslim_open_v2.npz` (4,180,253 bytes, SHA-256 `88dd09321133f4a562b29ae1b631dd63d0f9d5e5bb39a85d3f2361af5f924321`). Current model SHA-256: `ffd29937a76aa98adfff8f52c03067cfeec60a174b8c98a4730203f6db929fcf`; all four are in `SHA256SUMS.txt`.
+
+open-v5 adds DepMap gene effects and a regulatory network to the gene features, lets a system use every other system's responses and allows a larger response basis. Under a rule fixed in advance six of the ten systems took the new setting because it improved their held-out signal (for example K562 from 0.168 to 0.190 and RPE1 from 0.481 to 0.547), and the other four keep the open-v4 setting (see the [model card](MODEL_CARD.md)).
 
 <a id="use"></a>
 
@@ -18,12 +20,12 @@ Earlier models stay available as release attachments: `superslim_open_v3.npz` (4
 
 ```bash
 pip install git+https://github.com/DaikiKumakura/superslim.git
-superslim download        # downloads superslim_open_v4.npz into ~/.cache/superslim and checks its SHA-256
+superslim download        # downloads superslim_open_v5.npz into ~/.cache/superslim and checks its SHA-256
 ```
 
 ```python
 from superslim import SuperSLIM, download_model
-m = SuperSLIM.load(download_model("open-v4"))   # or SuperSLIM.load("superslim_open_v4.npz")
+m = SuperSLIM.load(download_model("open-v5"))   # or SuperSLIM.load("superslim_open_v5.npz")
 m.lines                                         # ['k562_gwps', 'hct116', 'hek293t', 'cd4_rest', 'cd4_stim8hr', 'cd4_stim48hr', 'kolf2_strong', 'rpe1_essential', 'jurkat_essential', 'hepg2_essential']
 res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 ```
@@ -33,7 +35,7 @@ res = m.predict(["TP53", "EGFR"], line="cd4_rest")
 ```r
 pak::pak("DaikiKumakura/superslim/r")
 library(superslim)
-m <- ss_load(ss_download("open-v4"))            # or ss_load("superslim_open_v4.npz")
+m <- ss_load(ss_download("open-v5"))            # or ss_load("superslim_open_v5.npz")
 ss_lines(m)                                     # the same ten systems
 p <- ss_predict(m, c("TP53", "EGFR"), line = "cd4_rest")
 ```

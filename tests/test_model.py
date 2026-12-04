@@ -87,6 +87,16 @@ def test_cli(tmp_path, capsys):
     assert cli_main(["predict", "--model", str(path), "--line", "sysa", "--gene", "G0", "--gene", "G1", "--out", str(out)]) == 0
     lines = out.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "output_gene,G0,G1" and len(lines) == NO + 1
+    sc = tmp_path / "s.csv"
+    assert cli_main(["screen", "--model", str(path), "--line", "sysa", "--n", "3", "--out", str(sc)]) == 0
+    rows = sc.read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "input_gene,rank,output_gene,change" and len(rows) == 1 + N_CAT * 3
+    sig = tmp_path / "sig.csv"
+    names = [f"O{i}" for i in range(NO - 2)] + ["G1", "G2"]
+    sig.write_text("\n".join(["gene,change"] + [f"{g},{v}" for g, v in zip(names, np.linspace(-1, 1, NO))]), encoding="utf-8")
+    rv = tmp_path / "r.csv"
+    assert cli_main(["reverse", "--model", str(path), "--line", "sysa", "--signature", str(sig), "--min-genes", "5", "--out", str(rv)]) == 0
+    assert len(rv.read_text(encoding="utf-8").splitlines()) == 1 + N_CAT
     with pytest.raises(SystemExit) as e:
         cli_main(["--version"])
     assert e.value.code == 0
@@ -96,3 +106,47 @@ def test_cli(tmp_path, capsys):
 def test_rejects_other_files():
     with pytest.raises(ValueError):
         SuperSLIM({"catalog_b": _blob(["A"])})
+
+
+def test_screen_top_k_and_output_genes():
+    m = SuperSLIM(make_open())
+    genes = [f"G{i}" for i in range(N_CAT)]
+    P = m.predict(genes, "sysa").values
+    lg = m.output_genes("sysa")
+    for direction, key in (("down", 1), ("up", -1)):
+        s = m.screen("sysa", n=4, direction=direction, include_self=True, chunk=7)
+        assert s.genes == genes and s.hits.shape == (N_CAT, 4)
+        for i in range(N_CAT):
+            o = np.argsort(key * P[i], kind="stable")[:4]
+            assert list(s.hits[i]) == list(lg[o]) and np.array_equal(s.values[i], P[i][o])
+    s = m.screen("sysa", n=NO)  # own gene left out by default
+    assert "G1" not in set(s.hits[1]) and "G2" not in set(s.hits[2])
+    assert s.hits.shape == (N_CAT, NO - 1) and len(s.rows()) == N_CAT * (NO - 1) and s.rows()[0][:2] == ("G0", 1)
+    sub = m.screen("sysa", ["G3", "G1"], output_genes=["G1", "O0"], chunk=1)
+    assert sub.values.shape == (2, 2) and sub.values[1, 0] == pytest.approx(-0.3)
+    assert np.allclose(sub.values, P[[3, 1]][:, [list(lg).index("G1"), list(lg).index("O0")]], atol=1e-6)
+    with pytest.raises(ValueError):
+        m.screen("sysa", output_genes=["NOPE"])
+
+
+def test_reverse_is_a_correlation_ranking():
+    m = SuperSLIM(make_open())
+    lg = [str(g) for g in m.output_genes("sysa")]
+    rng = np.random.default_rng(3)
+    sig = {g: float(v) for g, v in zip(lg, rng.normal(size=len(lg)))}
+    genes = [f"G{i}" for i in range(N_CAT)]
+    P = m.predict(genes, "sysa").values.astype(np.float64)
+    bg = m._background("sysa")
+    for specific in (False, True):
+        r = m.reverse(sig, "sysa", specific=specific, min_genes=5, chunk=6)
+        assert r.n_signature_genes == NO and sorted(r.genes) == sorted(genes)
+        assert all(np.diff(r.scores) >= 0)
+        y = np.array([sig[g] for g in lg])
+        for g, sc in zip(r.genes, r.scores):
+            row = P[genes.index(g)] - (bg if specific else 0)
+            keep = np.array([o != g for o in lg])
+            assert sc == pytest.approx(np.corrcoef(row[keep], y[keep])[0, 1], abs=1e-9)
+    mm = m.reverse(sig, "sysa", mode="mimic", min_genes=5)
+    assert all(np.diff(mm.scores) <= 0)
+    with pytest.raises(ValueError):
+        m.reverse({"O0": 1.0}, "sysa")

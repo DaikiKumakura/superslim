@@ -7,12 +7,12 @@ authors:
     given-names: Daiki
     orcid: "https://orcid.org/0000-0001-9859-0720"
 doi: "10.5281/zenodo.24395561"
-version: "4.0.0"
-date-released: "2026-11-21"
+version: "5.0.0"
+date-released: "2026-12-04"
 license: CC-BY-NC-SA-4.0
 repository-code: "https://github.com/DaikiKumakura/superslim/tree/main/models"
 abstract: >-
-  Trained model files for the SuperSLIM package. superslim_open_v4.npz predicts the mean transcriptome response to knocking down a gene in K562, HCT116, HEK293T, primary CD4+ T cells, KOLF2.1J iPSC, and RPE1, Jurkat and HepG2 essential-gene screens, and was trained only on data whose terms were verified. Non-commercial use (CC BY-NC-SA 4.0).
+  Trained model files for the SuperSLIM package. superslim_open_v5.npz (gene features include DepMap gene effects and an openly licensed regulatory network) predicts the mean transcriptome response to knocking down a gene in K562, HCT116, HEK293T, primary CD4+ T cells, KOLF2.1J iPSC, and RPE1, Jurkat and HepG2 essential-gene screens, and was trained only on data whose terms were verified. Non-commercial use (CC BY-NC-SA 4.0).
 keywords:
   - "Perturb-seq"
   - "CRISPRi"

@@ -6,6 +6,8 @@ reference:
     contents: [ss_models, ss_download, ss_load, ss_info]
   - title: Prediction
     contents: [ss_predict, ss_top, ss_compare]
+  - title: Screening
+    contents: [ss_screen, ss_reverse]
   - title: Low level
     contents: [read_npz]
 articles:

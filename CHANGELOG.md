@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0
+- Default model is now `open-v5` (7.5 MB, same ten systems, same file format). It adds two kinds of response-free gene knowledge, DepMap 24Q4 CRISPR gene effects (CC BY 4.0) and a signed regulatory and signalling network from OmniPath (openly licensed source databases only), lets a system use the responses of every other system, and allows a larger response basis. Under a rule fixed before the evaluation, six systems took the new setting because it improved their held-out signal (K562 0.168 to 0.190, HCT116 0.086 to 0.095, CD4 8 h 0.555 to 0.556, RPE1 0.481 to 0.547, Jurkat 0.369 to 0.419, HepG2 0.420 to 0.462); HEK293T, CD4 rest, CD4 48 h and KOLF2.1J keep the open-v4 setting (predictions within 1e-6 of open-v4). `open-v2` to `open-v4` stay available.
+- New `screen` (Python `SuperSLIM.screen`, R `ss_screen`, command `superslim screen`): predicts many knockdowns (by default every input gene) in chunks and keeps the strongest changes per gene or the changes of chosen output genes; memory grows with the chunk size only.
+- New `reverse` (Python `SuperSLIM.reverse`, R `ss_reverse`, command `superslim reverse`): ranks knockdowns by the correlation of their predicted change with a given signature, to reverse or to mimic it; by default the average predicted response is subtracted first. The rankings are hypotheses.
+- Faster prediction: decoded system parameters are cached per model, so a call after the first one for a system takes about 0.1 to 0.4 ms per gene in Python (was 0.5 to 2 ms) and about 2.5 to 6 ms in R (was 5 to 8 ms). Outputs are unchanged.
+- The training and evaluation code of open-v5, the fixed gene split and the list of inputs (with SHA-256) are published in `training/`; the data are not included.
+- Python and R share the version number; R returns the same values as Python (maximum difference below 1e-6), including `screen` and `reverse`.
+
 ## 0.8.1
 - Documentation in Python and R throughout: the README, the Japanese README, the usage guide, the model README and the tutorial now show every step in both languages; the tutorial (https://daikikumakura.github.io/superslim/articles/tutorial.html) lists the output of each call in both. The guide has a table of the corresponding functions.
 - Adds an R runtime benchmark (`benchmarks/bench_runtime.R`) and its results to `docs/BENCHMARKS.md`.

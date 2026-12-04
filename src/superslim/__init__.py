@@ -1,6 +1,6 @@
 """SuperSLIM: a compact, NumPy-only predictor of mean transcriptome responses to gene perturbations in learned cell systems."""
 from .hub import MODELS, download_model
-from .model import Prediction, SuperSLIM
+from .model import Prediction, Ranking, Screen, SuperSLIM
 
-__all__ = ["SuperSLIM", "Prediction", "download_model", "MODELS"]
-__version__ = "0.8.1"
+__all__ = ["SuperSLIM", "Prediction", "Screen", "Ranking", "download_model", "MODELS"]
+__version__ = "1.0.0"
