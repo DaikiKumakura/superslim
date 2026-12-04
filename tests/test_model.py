@@ -118,7 +118,8 @@ def test_screen_top_k_and_output_genes():
         assert s.genes == genes and s.hits.shape == (N_CAT, 4)
         for i in range(N_CAT):
             o = np.argsort(key * P[i], kind="stable")[:4]
-            assert list(s.hits[i]) == list(lg[o]) and np.array_equal(s.values[i], P[i][o])
+            # chunked and full predictions can differ in the last float32 bit with some BLAS builds (seen on macOS)
+            assert list(s.hits[i]) == list(lg[o]) and np.allclose(s.values[i], P[i][o], rtol=0, atol=1e-6)
     s = m.screen("sysa", n=NO)  # own gene left out by default
     assert "G1" not in set(s.hits[1]) and "G2" not in set(s.hits[2])
     assert s.hits.shape == (N_CAT, NO - 1) and len(s.rows()) == N_CAT * (NO - 1) and s.rows()[0][:2] == ("G0", 1)
@@ -145,7 +146,7 @@ def test_reverse_is_a_correlation_ranking():
         for g, sc in zip(r.genes, r.scores):
             row = P[genes.index(g)] - (bg if specific else 0)
             keep = np.array([o != g for o in lg])
-            assert sc == pytest.approx(np.corrcoef(row[keep], y[keep])[0, 1], abs=1e-9)
+            assert sc == pytest.approx(np.corrcoef(row[keep], y[keep])[0, 1], abs=1e-6)  # float32 predictions, BLAS-dependent rounding
     mm = m.reverse(sig, "sysa", mode="mimic", min_genes=5)
     assert all(np.diff(mm.scores) <= 0)
     with pytest.raises(ValueError):
