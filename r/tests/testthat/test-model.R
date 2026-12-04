@@ -58,7 +58,10 @@ test_that("the released model matches the Python package (needs SUPERSLIM_MODEL 
   expect_identical(s$output_gene, as.vector(g$screen_hits))  # read_npz returns string arrays flattened in row order
   expect_lt(max(abs(matrix(s$change, ncol = 10, byrow = TRUE) - g$screen_values)), 1e-6)
   r <- ss_reverse(m, stats::setNames(as.vector(g$reverse_signature), ss_output_genes(m, "cd4_rest")), "cd4_rest", genes = g$screen_genes)
-  expect_identical(r$gene, as.vector(g$reverse_genes))
+  # genes with identical predictions tie, and their order can follow last-bit rounding: compare scores gene by gene
+  py <- stats::setNames(as.vector(g$reverse_scores), as.vector(g$reverse_genes))
+  expect_setequal(r$gene, names(py))
+  expect_lt(max(abs(r$score - py[r$gene])), 1e-5)
   expect_lt(max(abs(r$score - as.vector(g$reverse_scores))), 1e-5)
 })
 

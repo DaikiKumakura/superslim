@@ -37,8 +37,10 @@ top_k_rows <- function(V, n) {
 #' @examples
 #' \dontrun{
 #' m <- ss_load(ss_download("open-v5"))
-#' hits <- ss_screen(m, "cd4_rest", n = 10)                       # every input gene, 10 strongest decreases each
-#' sub <- ss_screen(m, "cd4_rest", output_genes = c("MYC", "IL2")) # two output genes for every input gene
+#' # every input gene, its 10 strongest decreases
+#' hits <- ss_screen(m, "cd4_rest", n = 10)
+#' # two output genes for every input gene
+#' sub <- ss_screen(m, "cd4_rest", output_genes = c("MYC", "IL2"))
 #' }
 #' @export
 ss_screen <- function(model, line, genes = NULL, n = 20L, direction = c("down", "up"), output_genes = NULL,
