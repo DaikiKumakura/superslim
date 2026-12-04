@@ -1,3 +1,9 @@
+# superslim 1.1.0
+
+* `ss_reverse()` adds a column `hit_rate`: for a released model, how often in validation a held-out knockdown ranked within the top k when its response measured in another cell type was the signature (`NA` for other models, a subset of candidates or `specific = FALSE`).
+* `ss_reverse()` warns for systems where these rates are experimental (HCT116, HEK293T, CD4 8 h) or barely better than chance with signatures from another cell type (CD4).
+* `ss_load()` records the SHA-256 of the model file (needs R >= 4.5.0 or 'digest'). Predictions and scores are unchanged.
+
 # superslim 1.0.1
 
 * Test-only fixes: `ss_reverse()` scores are compared with Python gene by gene (tied genes may swap order); shorter lines in the `ss_screen()` example.

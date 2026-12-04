@@ -9,11 +9,15 @@ same gene in other systems; the head is a ridge-linear map mixed with a small IN
 """
 from __future__ import annotations
 
+import hashlib
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence
 
 import numpy as np
+
+from .calibration import HIT_K, TABLES
 
 CTRL_SCALE = 1.0 / 4096.0
 
@@ -67,13 +71,19 @@ class Screen:
 
 @dataclass
 class Ranking:
-    """Candidate perturbations ranked by the correlation of their predicted response with a signature (see ``SuperSLIM.reverse``)."""
+    """Candidate perturbations ranked by the correlation of their predicted response with a signature (see ``SuperSLIM.reverse``).
+
+    ``hit_rates[i]`` (released models, default options only; otherwise ``None``) is how often, in validation, the true knockdown ranked
+    within the top ``i + 1`` when its response measured in another cell type was the signature (NaN beyond rank 1000). ``note`` repeats
+    the warning given for systems where these rates are experimental or barely better than chance."""
 
     line: str
     mode: str
     n_signature_genes: int
     genes: List[str]
     scores: np.ndarray
+    hit_rates: Optional[np.ndarray] = None
+    note: Optional[str] = None
 
     def top(self, n: int = 20) -> List[tuple]:
         return [(g, float(v)) for g, v in zip(self.genes[:n], self.scores[:n])]
@@ -103,6 +113,7 @@ class SuperSLIM:
         for n in self._systems:
             lg = _names(z[f"sys/{n}/genes_b"])
             self._out[n] = (lg, {g: i for i, g in enumerate(lg)})
+        self.sha256: Optional[str] = None  # set by load(); selects the hit-rate table of a released model
         self._cx: Dict[str, tuple] = {}
         self._heads: Dict[str, dict] = {}  # dequantized arrays of a system, built on its first use and reused
 
@@ -130,7 +141,13 @@ class SuperSLIM:
     @classmethod
     def load(cls, path: "str | Path") -> "SuperSLIM":
         with np.load(str(path), allow_pickle=False) as f:
-            return cls({k: f[k] for k in f.files})
+            m = cls({k: f[k] for k in f.files})
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+        m.sha256 = h.hexdigest()
+        return m
 
     @property
     def lines(self) -> List[str]:
@@ -286,7 +303,12 @@ class SuperSLIM:
         own gene is left out). With ``specific`` (default) the background, the average predicted response over every input gene of ``line``, is
         subtracted from each prediction first, so that the score reflects what is specific to a perturbation rather than the response shared by
         most knockdowns (predicted responses are strongly correlated across perturbations). ``reverse`` lists the most negative scores first, ``mimic`` the most positive. The ranking generates
-        hypotheses; reversing a signature is not evidence of a therapeutic effect."""
+        hypotheses; reversing a signature is not evidence of a therapeutic effect.
+
+        For a released model loaded from its file, with all input genes as candidates and ``specific=True``, the result carries ``hit_rates``: in
+        validation, the fraction of held-out knockdowns that ranked within the top ``k`` when their response measured in another cell type was
+        the signature (interpolated between k = 1, 5, 10, 20, 50, 100, 200, 500, 1000). Signatures from disease or drug studies are further from
+        a knockdown, so expect lower rates. A warning is given for systems where the rates are experimental or barely better than chance."""
         self._check_line(line)
         if mode not in ("reverse", "mimic"):
             raise ValueError("mode must be 'reverse' or 'mimic'")
@@ -316,7 +338,21 @@ class SuperSLIM:
             names += part
         sc = np.concatenate(scores) if scores else np.zeros(0)
         order = np.argsort(sc if mode == "reverse" else -sc, kind="stable")
-        return Ranking(line, mode, len(sg), [names[i] for i in order], sc[order])
+        hits, note = None, None
+        entry = TABLES.get(self.sha256 or "", {}).get(line)
+        if entry is not None:
+            if genes is None and specific:
+                hits = np.interp(np.arange(1, len(order) + 1), HIT_K, entry["main"], right=np.nan)
+            msgs = []
+            if entry["status"] == "experimental":
+                msgs.append(f"Hit rates for '{line}' are experimental: in validation, the table overestimated how often the true knockdown ranks near the top.")
+            if entry["low"]:
+                msgs.append(f"In '{line}', a signature measured in another cell type is barely better than chance at ranking the true knockdown near the top; "
+                            "signatures measured in the same cell type work much better.")
+            if msgs:
+                note = " ".join(msgs)
+                warnings.warn(note, UserWarning, stacklevel=2)
+        return Ranking(line, mode, len(sg), [names[i] for i in order], sc[order], hits, note)
 
     def compare(self, gene: str, lines: Optional[Sequence[str]] = None) -> Dict[str, Prediction]:
         """The same gene's predicted response in several systems (each in its own output genes and units)."""

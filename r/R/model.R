@@ -40,7 +40,8 @@ ss_load <- function(path) {
          codes = sweep(z[[paste0("cx/", n, "/codes")]] * as.numeric(z[[paste0("cx/", n, "/scale")]]), 2L, z[[paste0("cx/", n, "/std")]], "/"))
   })
   out <- lapply(stats::setNames(systems, systems), function(n) split_names(z[[paste0("sys/", n, "/genes_b")]]))
-  structure(list(z = z, catalog = catalog, X = X, systems = systems, sources = sources, cx = cx, output = out,
+  sha <- tryCatch(file_sha256(path), error = function(e) NA_character_)  # selects the hit-rate table of a released model (see ss_reverse)
+  structure(list(z = z, catalog = catalog, X = X, systems = systems, sources = sources, cx = cx, output = out, sha256 = sha,
                  cache = new.env(parent = emptyenv())), class = "superslim_model")
 }
 

@@ -57,7 +57,7 @@ test_that("the released model matches the Python package (needs SUPERSLIM_MODEL 
   s <- ss_screen(m, "cd4_rest", genes = g$screen_genes, n = 10)
   expect_identical(s$output_gene, as.vector(g$screen_hits))  # read_npz returns string arrays flattened in row order
   expect_lt(max(abs(matrix(s$change, ncol = 10, byrow = TRUE) - g$screen_values)), 1e-6)
-  r <- ss_reverse(m, stats::setNames(as.vector(g$reverse_signature), ss_output_genes(m, "cd4_rest")), "cd4_rest", genes = g$screen_genes)
+  r <- suppressWarnings(ss_reverse(m, stats::setNames(as.vector(g$reverse_signature), ss_output_genes(m, "cd4_rest")), "cd4_rest", genes = g$screen_genes))  # cd4_rest warns about its hit rates
   # genes with identical predictions tie, and their order can follow last-bit rounding: compare scores gene by gene
   py <- stats::setNames(as.vector(g$reverse_scores), as.vector(g$reverse_genes))
   expect_setequal(r$gene, names(py))
@@ -97,4 +97,27 @@ test_that("ss_reverse equals the Python package", {
   }
   expect_true(all(diff(ss_reverse(m, sig, "sysa", mode = "mimic", min_genes = 5)$score) <= 0))
   expect_error(ss_reverse(m, c(O0 = 1), "sysa"), "signature genes")
+})
+
+test_that("ss_reverse adds hit rates and warnings for a released model", {
+  m <- ss_load(fx("synthetic_open.npz"))
+  sg <- utils::read.csv(fx("signature_sysa.csv"), stringsAsFactors = FALSE)
+  sig <- stats::setNames(sg$change, sg$gene)
+  expect_no_warning(r <- ss_reverse(m, sig, "sysa", min_genes = 5))
+  expect_true(all(is.na(r$hit_rate)))
+  main <- c(0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
+  local_mocked_bindings(hit_tables = function() list("test-sha" = list(sysa = list(status = "experimental", low = TRUE, main = main, upper = main))))
+  m$sha256 <- "test-sha"
+  expect_warning(r <- ss_reverse(m, sig, "sysa", min_genes = 5), "experimental")
+  expect_match(attr(r, "note"), "barely better than chance")
+  expect_equal(r$hit_rate[c(1, 3, 10)], c(0.01, 0.03, 0.1))
+  expect_true(all(diff(r$hit_rate) >= 0))
+  expect_warning(r2 <- ss_reverse(m, sig, "sysa", genes = c("G0", "G1", "G2"), min_genes = 5))
+  expect_true(all(is.na(r2$hit_rate)))
+})
+
+test_that("the hit-rate table of open-v5 is present", {
+  e <- ss_hit_tables[["ffd29937a76aa98adfff8f52c03067cfeec60a174b8c98a4730203f6db929fcf"]]
+  expect_length(e, 10L)
+  expect_true(all(vapply(e, function(x) length(x$main) == length(ss_hit_k) && all(diff(x$main) >= 0), logical(1))))
 })

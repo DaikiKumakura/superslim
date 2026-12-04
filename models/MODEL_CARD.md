@@ -2,7 +2,7 @@
 
 **Task.** Given a gene, predict the mean change in expression (log1p counts per 10,000; log1p CPM for `kolf2_strong`; log fold change for the hiPSC source) of every output gene after knocking it down, in one of ten learned systems. **Only these systems are predicted; there is no transfer to unseen cell lines or states.**
 
-**File.** `superslim_open_v5.npz`, 7,509,897 bytes, format `superslim-open-v1` (unchanged), read by SuperSLIM 0.8.0 or newer (1.0.0 adds `screen` and `reverse`). NumPy only at inference.
+**File.** `superslim_open_v5.npz`, 7,509,897 bytes, format `superslim-open-v1` (unchanged), read by SuperSLIM 0.8.0 or newer (1.0.0 adds `screen` and `reverse`; 1.1.0 adds validated hit rates to `reverse`, see docs/BENCHMARKS.md of the package). NumPy only at inference.
 
 ## Training data (all terms verified; details in `provenance.json`)
 

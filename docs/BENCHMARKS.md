@@ -157,10 +157,43 @@ Over all 21,688 input genes of `cd4_rest` (6,089 output genes), on the same PC: 
 decreases per gene took about 3 s in Python and 21 s in R; `reverse` with a 6,089-gene signature took about 7 s
 in Python and 23 s in R. Memory grows with the chunk size (default 1,000 genes), not with the number of genes.
 
+### How often `reverse` finds the true knockdown
+
+Validation of the hit rates that `reverse` returns. For a knockdown held out from training, its measured response in
+another cell type (the CD4 conditions count as one cell type, and so do the two iPSC lines) was the signature, and
+the rank of the true knockdown among all 21,688 input genes was recorded with the package's own `reverse`
+(`mode="mimic"`, default options). Models were retrained exactly as the released one (retraining on all targets
+reproduced it exactly) but without the held-out knockdowns, and the source system of the signature was removed from
+the model's inputs, so the model never saw the answer. The shipped table comes from 5-fold cross-validation over the
+training knockdowns; the separate held-out knockdowns checked it. Rates are averaged over knockdowns (each counted
+once); 95% intervals from 5,000 bootstrap resamples of knockdowns. "Same system" uses the knockdown's measured
+response in the system itself (an upper bound).
+
+| System | Knockdowns | Top 10 | Top 100 [95% interval] | Shipped table (top 100) | Same system (top 100) | Status |
+|---|---|---|---|---|---|---|
+| rpe1_essential | 378 | 5.2% | 15.9% [13.4, 18.5] | 15.5% | 37.0% | calibrated |
+| hepg2_essential | 330 | 4.5% | 15.3% [12.8, 18.0] | 14.5% | 34.2% | calibrated |
+| jurkat_essential | 396 | 3.8% | 10.5% [8.6, 12.5] | 11.5% | 29.6% | calibrated |
+| k562_gwps | 1,767 | 1.5% | 5.9% [5.2, 6.6] | 6.3% | 15.8% | calibrated |
+| kolf2_strong | 287 | 0.4% | 3.0% [1.7, 4.5] | 3.0% | 3.8% | calibrated |
+| hct116 | 2,429 | 0.8% | 2.9% [2.5, 3.4] | 3.4% | 6.0% | experimental |
+| hek293t | 2,523 | 0.3% | 2.0% [1.6, 2.3] | 2.5% | 3.4% | experimental |
+| cd4_stim8hr | 2,012 | 0.1% | 1.0% [0.7, 1.2] | 1.1% | 44.0% | experimental, low |
+| cd4_rest | 2,005 | 0.2% | 0.9% [0.7, 1.1] | 1.1% | 25.8% | calibrated, low |
+| cd4_stim48hr | 2,009 | 0.1% | 0.9% [0.7, 1.1] | 1.0% | 49.6% | calibrated, low |
+
+Chance is 0.05% for the top 10 and 0.46% for the top 100. All ten systems are above chance (lower end of a 99.5%
+interval, adjusted for ten systems). "Experimental": the shipped table overestimated the held-out rate at the top 10
+or the top 100. "Low": below three times chance within the top 100 (a threshold set after these results were seen);
+a CD4 knockdown is recovered from a CD4 signature of another condition about 10% of the time, but barely from a
+signature of another cell type. Restricting the signature to its 200 largest changes gave similar rates. Signatures
+from disease or drug studies are further from a knockdown than these, so the rates are likely optimistic for them;
+for a knockdown that was a training target the released model may rank it higher.
+
 ## 7. Correctness
 
 - The package output equals an independent NumPy re-implementation written from the raw arrays (maximum absolute difference 0) for all ten systems, and is bit-identical across repeated calls and fresh loads (`verification.json` in the model repository).
-- Eleven synthetic-model tests, including fixed expected values, `screen`, `reverse` and the command line, run in CI on Linux, Windows and macOS for Python 3.9-3.13, and with the oldest supported NumPy (1.22).
+- Thirteen synthetic-model tests (including the hit rates and warnings of `reverse`), including fixed expected values, `screen`, `reverse` and the command line, run in CI on Linux, Windows and macOS for Python 3.9-3.13, and with the oldest supported NumPy (1.22).
 - The R package is checked in CI (`R CMD check` on Linux, Windows and macOS) against golden values regenerated from the Python code of the same commit, on a synthetic model and on the released model for fixed genes, `screen` and `reverse`; the maximum absolute
   difference is below 1e-6 (1e-5 for `reverse` scores).
 
@@ -168,5 +201,5 @@ in Python and 23 s in R. Memory grows with the chunk size (default 1,000 genes),
 
 - Only the systems in the model file are predicted; there is no transfer to unseen cell lines.
 - Predictions for genes that were training targets are fitted values, not accuracy estimates.
-- `reverse` scores are high for many knockdowns at once, because predicted responses resemble each other; read the ranking as hypotheses.
+- `reverse` scores are high for many knockdowns at once, because predicted responses resemble each other; read the ranking as hypotheses, together with the hit rates above.
 - Predictions for genes a system never measured are extrapolations and were not validated against an independent measurement platform; treat them as hypotheses.

@@ -34,8 +34,8 @@ log fold change).}
 \item{chunk}{Number of genes predicted at a time.}
 }
 \value{
-A data frame with columns \code{gene} and \code{score}, ordered; the attribute \code{n_signature_genes} gives the number of
-signature genes used.
+A data frame with columns \code{gene}, \code{score} and \code{hit_rate}, ordered; the attribute \code{n_signature_genes} gives the
+number of signature genes used, and the attribute \code{note} repeats the warning, if any.
 }
 \description{
 Ranks candidate perturbations by the Pearson correlation between their predicted changes and a signature, over the
@@ -44,6 +44,14 @@ signature genes that are output genes of \code{line} (the candidate's own gene i
 first, so that the score reflects what is specific to a perturbation rather than the response shared by most
 knockdowns (predicted responses are strongly correlated across perturbations). The scores equal the Python package
 (\code{SuperSLIM.reverse}). The ranking generates hypotheses: reversing a signature is not evidence of a therapeutic effect.
+}
+\details{
+For a released model loaded from its file, with all input genes as candidates and \code{specific = TRUE}, the column
+\code{hit_rate} gives, for each rank, how often in validation the true knockdown ranked within the top that many when its
+response measured in another cell type was the signature (interpolated between ranks 1, 5, 10, 20, 50, 100, 200, 500
+and 1000; \code{NA} beyond 1000 and in all other cases). Signatures from disease or drug studies are further from a
+knockdown, so expect lower rates. A warning is given for systems where the rates are experimental or barely better
+than chance. Identifying the model file needs R >= 4.5.0 or the 'digest' package; otherwise \code{hit_rate} is \code{NA}.
 }
 \examples{
 \dontrun{

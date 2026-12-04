@@ -400,11 +400,12 @@ A useful check is a signature whose answer is known: the predicted MYC knockdown
 pm = m.predict(["MYC"], "cd4_rest")
 sig = dict(zip(pm.output_genes, pm.values[0]))
 r = m.reverse(sig, "cd4_rest", mode="mimic")
-r.n_signature_genes, r.top(5)
+r.n_signature_genes, r.top(5), r.hit_rates[[0, 9, 99]]
 ```
 
 ```text
-(6089, [('MYC', 0.9789), ('COL1A1', 0.9321), ('PACSIN2', 0.9320), ('ZNF132', 0.9304), ('KIF3C', 0.9298)])
+UserWarning: In 'cd4_rest', a signature measured in another cell type is barely better than chance at ranking the true knockdown near the top; signatures measured in the same cell type work much better.
+(6089, [('MYC', 0.9789), ('COL1A1', 0.9321), ('PACSIN2', 0.9320), ('ZNF132', 0.9304), ('KIF3C', 0.9298)], array([0.0003, 0.0019, 0.0108]))
 ```
 
 **R**
@@ -419,12 +420,14 @@ head(r, 5)
 ```text
 [1] 6089
 
-     gene     score
-1     MYC 0.9789264
-2  COL1A1 0.9321325
-3 PACSIN2 0.9320052
-4  ZNF132 0.9303750
-5   KIF3C 0.9297527
+     gene     score hit_rate
+1     MYC 0.9789264 0.000300
+2  COL1A1 0.9321325 0.000525
+3 PACSIN2 0.9320052 0.000750
+4  ZNF132 0.9303750 0.000975
+5   KIF3C 0.9297527 0.001200
+Warning message:
+In 'cd4_rest', a signature measured in another cell type is barely better than chance at ranking the true knockdown near the top; signatures measured in the same cell type work much better.
 ```
 
 MYC comes first, as it should. But the next genes, which have nothing known to do with MYC, also score above 0.9:
@@ -432,6 +435,14 @@ predicted responses resemble each other, and many knockdowns share a similar pre
 as a list of hypotheses, look at the gap between the top scores, and do not take a high score as evidence of an
 effect, let alone a therapeutic one. Over all 21,688 candidates this took about 7 seconds in Python and 23 seconds
 in R.
+
+`hit_rates` (Python) and the column `hit_rate` (R) say how far to trust a rank. They come from a validation in which
+the measured response of a held-out knockdown in another cell type was the signature: the value at rank k is how
+often the true knockdown ranked within the top k. In `cd4_rest` it reached the top 100 only about 1% of the time
+(chance is 0.46%), hence the warning; in `rpe1_essential` about 16% of the time. Signatures from disease or drug
+studies are further from a knockdown, so expect lower rates. The rates are given for released models with all input
+genes as candidates and the default `specific`; the table for every system is in
+[docs/BENCHMARKS.md](https://github.com/DaikiKumakura/superslim/blob/main/docs/BENCHMARKS.md).
 
 ## 8. Errors tell you what to change
 
@@ -467,7 +478,7 @@ superslim screen  --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_re
 superslim reverse --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_rest --signature signature.csv --out ranking.csv
 ```
 
-`screen.csv` has the columns `input_gene, rank, output_gene, change`; `ranking.csv` has `rank, input_gene, score`.
+`screen.csv` has the columns `input_gene, rank, output_gene, change`; `ranking.csv` has `rank, input_gene, score, hit_rate`.
 `signature.csv` has a header row and two columns: output gene and change.
 
 In R, write the matrix with `write.csv(t(p$values), "out.csv")`.

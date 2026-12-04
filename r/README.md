@@ -30,7 +30,7 @@ ss_top(p, "EGFR", n = 10)           # most strongly decreased genes
 ss_compare(m, "TP53")               # the same gene in every system (each in its own output genes and units)
 ss_screen(m, "cd4_rest", n = 10)    # every input gene, its 10 strongest predicted decreases (long data frame)
 sig <- -p$values["EGFR", ]           # a signature: a named numeric vector of output genes
-head(ss_reverse(m, sig, "cd4_rest"))  # knockdowns predicted to reverse it (hypotheses)
+head(ss_reverse(m, sig, "cd4_rest"))  # knockdowns predicted to reverse it (hypotheses), with hit rates; warns that CD4 rates are low
 ```
 
 `p$values` is a matrix with one row per gene and one column per output gene. Nothing is downloaded unless `ss_download()` is called; the file is cached in `tools::R_user_dir("superslim", "cache")` (or the folder in the environment variable `SUPERSLIM_HOME`).

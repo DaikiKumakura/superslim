@@ -72,9 +72,11 @@ The functions correspond one to one:
 | Strongest changes | `res.top(gene, n, direction)` | `ss_top(p, gene, n, direction)` |
 | One gene in every system | `m.compare(gene)` | `ss_compare(m, gene)` |
 | Many knockdowns at once (strongest changes, or chosen output genes) | `m.screen(line, genes, n, direction, output_genes)` → `.rows()`, `.hits`, `.values` | `ss_screen(m, line, genes, n, direction, output_genes)` → data frame `gene, rank, output_gene, change` |
-| Knockdowns that reverse or mimic a signature | `m.reverse(signature_dict, line, mode)` → `.top(n)`, `.genes`, `.scores` | `ss_reverse(m, signature_named_vector, line, mode)` → data frame `gene, score` |
+| Knockdowns that reverse or mimic a signature | `m.reverse(signature_dict, line, mode)` → `.top(n)`, `.genes`, `.scores`, `.hit_rates` | `ss_reverse(m, signature_named_vector, line, mode)` → data frame `gene, score, hit_rate` |
 
 Output unit: change of the mean expression versus control cells (log1p counts per 10,000 for most systems). Expression (control + change) is floored at zero, and the perturbed gene itself is set to a constant. The two packages read the same file and return the same values (maximum difference below 1e-6 on the released model). A step-by-step [tutorial in Python and R](https://daikikumakura.github.io/superslim/articles/tutorial.html) shows the output of every call.
+
+**How far to trust a `reverse` rank.** With a released model, `reverse` also returns a hit rate per rank: in validation, how often a held-out knockdown ranked within the top k when its response measured in another cell type was the signature. Within the top 100 of 21,688 candidates (chance 0.46%), this happened 10 to 16% of the time in the RPE1, HepG2 and Jurkat essential-gene systems, 6% in K562, 2 to 3% in HCT116, HEK293T and KOLF2.1J, and about 1% in the three CD4+ T cell systems. A warning is given for HCT116, HEK293T and CD4 8 h (rates experimental) and for the CD4 systems (signatures from another cell type barely better than chance). Details: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Documentation
 

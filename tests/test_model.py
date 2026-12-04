@@ -151,3 +151,48 @@ def test_reverse_is_a_correlation_ranking():
     assert all(np.diff(mm.scores) <= 0)
     with pytest.raises(ValueError):
         m.reverse({"O0": 1.0}, "sysa")
+
+
+def test_reverse_hit_rates_and_warnings(monkeypatch):
+    import warnings
+    from pathlib import Path
+
+    import superslim.model as sm
+    m = SuperSLIM(make_open())
+    lg = [str(g) for g in m.output_genes("sysa")]
+    sig = {g: float(v) for g, v in zip(lg, np.random.default_rng(5).normal(size=len(lg)))}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # an unknown model (no file hash) gives no hit rates and no warning
+        r = m.reverse(sig, "sysa", min_genes=5)
+    assert r.hit_rates is None and r.note is None
+    main = (0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
+    monkeypatch.setitem(sm.TABLES, "test-sha", {"sysa": {"status": "experimental", "low": True, "main": main, "upper": main}})
+    m.sha256 = "test-sha"
+    with pytest.warns(UserWarning, match="experimental") as rec:
+        r = m.reverse(sig, "sysa", min_genes=5)
+    assert "barely better than chance" in str(rec[0].message) and r.note == str(rec[0].message)
+    assert len(r.hit_rates) == N_CAT and r.hit_rates[0] == pytest.approx(0.01) and r.hit_rates[2] == pytest.approx(0.03)  # rank 3: halfway from k=1 to k=5
+    assert r.hit_rates[9] == pytest.approx(0.1) and all(np.diff(r.hit_rates) >= 0)
+    with pytest.warns(UserWarning):
+        assert m.reverse(sig, "sysa", genes=["G0", "G1", "G2"], min_genes=5).hit_rates is None  # other candidate sets: no rates
+    with pytest.warns(UserWarning):
+        assert m.reverse(sig, "sysa", specific=False, min_genes=5).hit_rates is None
+    path = Path(__file__).resolve().parents[1] / "r" / "R" / "calibration.R"
+    if path.exists():  # the R package must ship the same table
+        import re
+        txt = path.read_text(encoding="utf-8")
+        for sha, systems in sm.TABLES.items():
+            if sha == "test-sha":
+                continue
+            assert sha in txt
+            for line, e in systems.items():
+                row = re.search(rf"\n    {line} = list\(status = \"(\w+)\", low = (TRUE|FALSE), main = c\(([^)]*)\), upper = c\(([^)]*)\)\)", txt)
+                assert row and row.group(1) == e["status"] and (row.group(2) == "TRUE") == e["low"]
+                assert [float(x) for x in row.group(3).split(",")] == list(e["main"]) and [float(x) for x in row.group(4).split(",")] == list(e["upper"])
+
+
+def test_load_sets_file_hash(tmp_path):
+    import hashlib
+    path = tmp_path / "m.npz"
+    np.savez(path, **make_open())
+    assert SuperSLIM.load(path).sha256 == hashlib.sha256(path.read_bytes()).hexdigest()

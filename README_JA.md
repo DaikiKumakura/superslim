@@ -76,7 +76,7 @@ superslim predict --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_re
 モデルファイル `superslim_open_v5.npz`（リリースに添付。説明は [`models/`](https://github.com/DaikiKumakura/superslim/tree/main/models)、アーカイブは [DOI 10.5281/zenodo.24395561](https://doi.org/10.5281/zenodo.24395561)）：K562（ゲノム規模）、HCT116、HEK293T、初代CD4+ T細胞（安静・8時間・48時間刺激）、KOLF2.1J iPSC（強い応答の標的のみ）、RPE1・Jurkat・HepG2（必須遺伝子のみ）。利用条件を確認したデータだけで学習し、**CC BY-NC-SA 4.0（非商用）**で共有しています。**モデルのファイルにある系だけが予測でき、未知の細胞系・状態の予測はできません。** 保留した遺伝子での検証と限界はモデルカードにあります。
 
 ## 性能と根拠
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md)（保留した遺伝子での精度、アブレーション、学習曲線、被覆別の精度、SLIM型との同一分割での比較、実行時間、正しさの確認）。open-v5 は、事前に決めた基準で10系中6系を open-v4 より改善し（K562 0.168→0.190、RPE1 0.481→0.547 など）、残る4系は open-v4 の設定のままです。学習・評価のコードは [`training/`](training/) にあります。学習標的でない遺伝子の予測や、`screen`・`reverse` の順位は仮説として使ってください。
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md)（保留した遺伝子での精度、アブレーション、学習曲線、被覆別の精度、SLIM型との同一分割での比較、実行時間、正しさの確認）。open-v5 は、事前に決めた基準で10系中6系を open-v4 より改善し（K562 0.168→0.190、RPE1 0.481→0.547 など）、残る4系は open-v4 の設定のままです。学習・評価のコードは [`training/`](training/) にあります。学習標的でない遺伝子の予測や、`screen`・`reverse` の順位は仮説として使ってください。`reverse` は配布モデルでは順位ごとの当たり率も返します。保留したノックダウンについて、別の細胞型で測った応答を署名にしたとき、本当の標的が21,688候補の上位100位に入った割合は、必須遺伝子の3系で10〜16%、K562・HCT116・HEK293T・KOLF2.1Jで2〜6%、CD4の3系で約1%でした（偶然は0.46%）。当たり率が実験的な系（HCT116・HEK293T・CD4 8時間）と、別の細胞型の署名がほぼ効かない系（CD4）では警告を出します。
 
 ## ライセンス
 

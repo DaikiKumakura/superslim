@@ -5,6 +5,8 @@ import argparse
 import csv
 import sys
 
+import numpy as np
+
 from . import __version__
 from .model import SuperSLIM
 
@@ -38,7 +40,7 @@ def main(argv=None) -> int:
     rv.add_argument("--min-genes", type=int, default=10, help="minimum number of signature genes that must be output genes")
     rv.add_argument("--raw", action="store_true", help="score raw predictions (default: subtract the background response first)")
     rv.add_argument("--genes-file", help="candidate input genes, one per line (default: every input gene)")
-    rv.add_argument("--out", default="reverse.csv", help="CSV output (rank, input_gene, score), all candidates")
+    rv.add_argument("--out", default="reverse.csv", help="CSV output (rank, input_gene, score, hit_rate), all candidates")
     a = ap.parse_args(argv)
     if a.cmd == "download":
         from .hub import download_model
@@ -75,9 +77,10 @@ def main(argv=None) -> int:
         res = m.reverse(sig, a.line, genes, mode=a.mode, specific=not a.raw, min_genes=a.min_genes)
         with open(a.out, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["rank", "input_gene", "score"])
-            for k, (g, v) in enumerate(zip(res.genes, res.scores), 1):
-                w.writerow([k, g, f"{v:.6g}"])
+            w.writerow(["rank", "input_gene", "score", "hit_rate"])
+            hr = res.hit_rates if res.hit_rates is not None else [float("nan")] * len(res.genes)
+            for k, (g, v, h) in enumerate(zip(res.genes, res.scores, hr), 1):
+                w.writerow([k, g, f"{v:.6g}", "" if not np.isfinite(h) else f"{h:.4f}"])
         print(f"saved {a.out}: {len(res.genes)} candidates, {res.n_signature_genes} signature genes used ({a.line}, {a.mode})")
         return 0
     genes = list(a.gene)

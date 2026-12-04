@@ -86,6 +86,7 @@ superslim predict --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_re
 
 - **Validation:** Evaluated held-out targets, ablations, runtime and same-split comparisons with a SLIM-style baseline. open-v5 improves six of the ten systems over open-v4 under a rule fixed in advance (K562 0.168 to 0.190, RPE1 0.481 to 0.547) and keeps the open-v4 setting for the other four.
 - **Results:** The benchmarks report accuracy and runtime by system and test that the implementation reproduces the reference calculation.
+- **`reverse` hit rates:** In validation with signatures measured in another cell type, the true knockdown ranked in the top 100 of 21,688 candidates 10 to 16% of the time in the essential-gene systems, 2 to 6% in K562, HCT116, HEK293T and KOLF2.1J, and about 1% in the CD4 systems; `reverse` returns these rates and warns where they are weak.
 - **Limitations:** Predictions are limited to the systems in the model file; treat untested targets as hypotheses.
 - **Reproduction:** [docs/BENCHMARKS.md](https://github.com/DaikiKumakura/superslim/blob/main/docs/BENCHMARKS.md); the training and evaluation code is in [`training/`](training/).
 

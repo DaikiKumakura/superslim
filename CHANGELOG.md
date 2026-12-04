@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+- `reverse` now says how far to trust a rank. With a released model (loaded from its file, all input genes as candidates, default `specific`), Python `Ranking.hit_rates` and the R column `hit_rate` give, for each rank k, how often in validation a held-out knockdown ranked within the top k when its response measured in another cell type was the signature. The command `superslim reverse` writes them as a fourth column. Within the top 100 (chance 0.46%) the rate is 10 to 16% in the essential-gene systems, 6% in K562, 2 to 3% in HCT116, HEK293T and KOLF2.1J, and about 1% in the CD4 systems (table in `docs/BENCHMARKS.md`).
+- `reverse` warns for systems where the rates are experimental (HCT116, HEK293T, CD4 8 h: the table overestimated the held-out rate) or where a signature from another cell type is barely better than chance (the three CD4 systems).
+- `SuperSLIM.load` and `ss_load` record the SHA-256 of the model file to pick its table (R needs R 4.5.0 or the `digest` package for this; otherwise `hit_rate` is `NA`).
+- No change to the predictions, the scores or the models; the default model stays `open-v5`.
+
 ## 1.0.1
 - Test-only fixes made after 1.0.0 was tagged: `screen` and `reverse` values are compared with a 1e-6 tolerance (BLAS rounding differs on macOS), and the R tests compare `ss_reverse()` scores gene by gene (tied genes may swap order). The R help example of `ss_screen()` has shorter lines.
 - No change to the computations or to the models; the default model stays `open-v5`.

@@ -99,6 +99,13 @@ ss_background <- function(model, line) {
 #' knockdowns (predicted responses are strongly correlated across perturbations). The scores equal the Python package
 #' (`SuperSLIM.reverse`). The ranking generates hypotheses: reversing a signature is not evidence of a therapeutic effect.
 #'
+#' For a released model loaded from its file, with all input genes as candidates and `specific = TRUE`, the column
+#' `hit_rate` gives, for each rank, how often in validation the true knockdown ranked within the top that many when its
+#' response measured in another cell type was the signature (interpolated between ranks 1, 5, 10, 20, 50, 100, 200, 500
+#' and 1000; `NA` beyond 1000 and in all other cases). Signatures from disease or drug studies are further from a
+#' knockdown, so expect lower rates. A warning is given for systems where the rates are experimental or barely better
+#' than chance. Identifying the model file needs R >= 4.5.0 or the 'digest' package; otherwise `hit_rate` is `NA`.
+#'
 #' @param model A model from [ss_load()].
 #' @param signature A named numeric vector: output gene symbols and their change (for example a disease-versus-healthy
 #'   log fold change).
@@ -108,8 +115,8 @@ ss_background <- function(model, line) {
 #' @param specific Subtract the background response before scoring.
 #' @param min_genes Minimum number of signature genes that must be output genes of `line`.
 #' @param chunk Number of genes predicted at a time.
-#' @return A data frame with columns `gene` and `score`, ordered; the attribute `n_signature_genes` gives the number of
-#'   signature genes used.
+#' @return A data frame with columns `gene`, `score` and `hit_rate`, ordered; the attribute `n_signature_genes` gives the
+#'   number of signature genes used, and the attribute `note` repeats the warning, if any.
 #' @examples
 #' \dontrun{
 #' m <- ss_load(ss_download("open-v5"))
@@ -141,7 +148,26 @@ ss_reverse <- function(model, signature, line, genes = NULL, mode = c("reverse",
   }), use.names = FALSE)
   names_all <- unlist(chunks, use.names = FALSE)
   o <- order(if (mode == "reverse") sc else -sc)
-  out <- data.frame(gene = names_all[o], score = sc[o], stringsAsFactors = FALSE)
+  out <- data.frame(gene = names_all[o], score = sc[o], hit_rate = NA_real_, stringsAsFactors = FALSE)
   attr(out, "n_signature_genes") <- length(sg)
+  e <- hit_entry(model, line)
+  if (!is.null(e)) {
+    if (is.null(genes) && isTRUE(specific)) out$hit_rate <- stats::approx(ss_hit_k, e$main, xout = seq_len(nrow(out)), rule = 1)$y
+    msgs <- c(if (identical(e$status, "experimental")) paste0("Hit rates for '", line, "' are experimental: in validation, the table overestimated how often the true knockdown ranks near the top."),
+              if (isTRUE(e$low)) paste0("In '", line, "', a signature measured in another cell type is barely better than chance at ranking the true knockdown near the top; ",
+                                        "signatures measured in the same cell type work much better."))
+    if (length(msgs)) {
+      attr(out, "note") <- paste(msgs, collapse = " ")
+      warning(attr(out, "note"), call. = FALSE)
+    }
+  }
   out
+}
+
+hit_tables <- function() ss_hit_tables
+
+hit_entry <- function(model, line) {
+  sha <- model$sha256
+  if (is.null(sha) || is.na(sha) || is.null(hit_tables()[[sha]])) return(NULL)
+  hit_tables()[[sha]][[line]]
 }
