@@ -20,8 +20,8 @@ superslim download        # fetches the model file (SHA-256 checked) into ~/.cac
 **R** (base R plus the CRAN package `archive`, which reads the compressed model file):
 
 ```r
-# install.packages("pak")
-pak::pak("DaikiKumakura/superslim/r")
+install.packages("superslim", repos = c("https://daikikumakura.r-universe.dev", "https://cloud.r-project.org"))
+# or the development version: pak::pak("DaikiKumakura/superslim/r")
 ```
 
 <a id="use"></a>
