@@ -117,7 +117,7 @@ Sys.setenv(SUPERSLIM_MODEL = "path/to/superslim_open_v5.npz"); devtools::test() 
 
 ## Citation
 
-Kumakura, D. (2026). *SuperSLIM: a compact NumPy-only predictor of transcriptome responses to gene perturbations* [Software]. [DOI: 10.5281/zenodo.24393778](https://doi.org/10.5281/zenodo.24393778).
+Kumakura, D. (2026). *SuperSLIM: A compact NumPy-only predictor of transcriptome responses to gene perturbations* [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.24393778](https://doi.org/10.5281/zenodo.24393778)
 
 Citation metadata: [CITATION.cff](CITATION.cff).
 

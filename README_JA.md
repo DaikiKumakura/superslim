@@ -84,4 +84,6 @@ superslim predict --model ~/.cache/superslim/superslim_open_v5.npz --line cd4_re
 
 ## 引用
 
+Kumakura, D. (2026). *SuperSLIM: A compact NumPy-only predictor of transcriptome responses to gene perturbations* [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.24393778](https://doi.org/10.5281/zenodo.24393778)
+
 引用は [CITATION.cff](CITATION.cff) を参照してください。SLIMの考え方を使う場合はSLIMも引用してください。
