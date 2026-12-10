@@ -68,8 +68,10 @@ def check():
         if not ev[n]['adopt']: out[n]['pass'] = bool(out[n]['max_abs_diff_vs_open_v4'] < 1e-6)
     out['P4_determinism'] = bool(np.array_equal(m5.predict(genes[:50], 'k562_gwps').values, SuperSLIM.load(MODEL).predict(genes[:50], 'k562_gwps').values))
     A.atomic_json(RES / 'check_vs_open_v4.json', out); print(json.dumps(out, indent=1))
+    passed = out['P4_determinism'] and all(out[n]['pass'] for n in V.PREDICTED if not ev[n]['adopt'])
+    return 0 if passed else 1
 
 
 if __name__ == '__main__':
     with threadpool_limits(limits=6):
-        {'build': build, 'check': check}[sys.argv[1]]()
+        raise SystemExit({'build': build, 'check': check}[sys.argv[1]]())
