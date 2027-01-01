@@ -1,4 +1,11 @@
 url: https://daikikumakura.github.io/superslim/
+# The package is in r/, so source links need that path.
+repo:
+  url:
+    home: https://github.com/DaikiKumakura/superslim/
+    source: https://github.com/DaikiKumakura/superslim/blob/main/r/
+    issue: https://github.com/DaikiKumakura/superslim/issues/
+    user: https://github.com/
 template:
   bootstrap: 5
 navbar:
