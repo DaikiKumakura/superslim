@@ -1,6 +1,13 @@
 url: https://daikikumakura.github.io/superslim/
 template:
   bootstrap: 5
+navbar:
+  structure:
+    left: [intro, reference, articles, tutorials, news, portfolio]
+  components:
+    portfolio:
+      text: Portfolio
+      href: https://daikikumakura.github.io/software/superslim.html
 reference:
   - title: Models
     contents: [ss_models, ss_download, ss_load, ss_info]
